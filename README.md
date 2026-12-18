@@ -39,7 +39,8 @@ Runtime output (`backend/results/`: SQLite live database, send logs, rain feeds,
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -e ".[dashboard,db,ai,dev]"
+pip install -r requirements-lock.txt   # exact versions (sys_split2 D1)
+pip install -e . --no-deps
 python -m pytest -q -p no:cacheprovider backend/tests/iot   # one folder at a time on a low-memory machine
 cd backend; python -m lews.live up                          # simulator + worker + operator app http://127.0.0.1:8501 (SQLite)
 cd frontend; streamlit run lews_ui/ops_app.py               # operator app alone

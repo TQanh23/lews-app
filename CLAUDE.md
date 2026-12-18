@@ -10,7 +10,7 @@ It was split on 2026-12-18 from `TQanh23/lews-system` at tag `pre-split-2026-12-
 
 ## Environment
 
-- Windows, Python 3.12 in `.venv/`; `pip install -e ".[dashboard,db,ai,dev]"`.
+- Windows, Python 3.12 in `.venv/`; `pip install -r requirements-lock.txt` then `pip install -e . --no-deps` (exact versions of the venv that passed the sys_split2 gate; numpy, pandas and scipy are also pinned in `pyproject.toml` because the golden simulator test compares bit for bit, sys_split2 D1). Do not upgrade them in passing.
 - Tests: `python -m pytest -q -p no:cacheprovider` from the repo root (`pyproject.toml` sets `testpaths` and `pythonpath`); run one folder at a time on a low-memory machine. `backend/tests/db` carries the `pg` marker and is skipped unless `LEWS_DB_URL` is set; with it set, the session fixture migrates and reloads the whole m16_1 pack into that database, so point it at a dev database.
 - Backend code is independent of the working directory: every path is anchored on `backend/` (`REPO = Path(__file__).resolve().parents[2]` in `lews/<pkg>/<module>.py`). Runtime output goes to `backend/results/` (gitignored): `m16_12/live.sqlite`, send logs, `m16_16/rain_feed_*.parquet`, `m14_7/models/R7_s17.joblib` (214 MB, copied from lews-system, `LEWS_AI_MODEL_DIR` to switch).
 - Secrets only in `.env` (gitignored; see `.env.example`): `POSTGRES_PASSWORD`, optional `LEWS_DB_URL`, `LEWS_NOTIFY_SEND`, `LEWS_LIVE_CHANNEL`, `ZALO_*`, `SMSGW_*`.
