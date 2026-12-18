@@ -12,7 +12,9 @@
 # Real sends: LEWS_NOTIFY_SEND=1 and LEWS_LIVE_CHANNEL=sms|zalo in .env, plus LEWS_LIVE_AUTOSTART_SEND=1 for the
 # autostart runs (dry-run else). The R7 model file (214 MB) is not in git: backend/results/m14_7/models/R7_s17.joblib
 # (copy it from lews-system results/m14_7/models), else /health = 503 and everything else runs.
-name: lews
+# sys_split2 D7: own project name, so the data volume (lews-app_lews_pgdata) and containers are not shared with the
+# lews-system stack (project 'lews', volume lews_lews_pgdata). The first `up` loads the m16_1 pack into the new volume.
+name: lews-app
 
 x-app-env: &app-env
   LEWS_DB_URL: postgresql+psycopg://lews:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/lews
