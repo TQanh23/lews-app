@@ -19,7 +19,7 @@ backend/
                  lsa2_8 lookup, node state), engine (reservoir chain), live (simulator, worker, store, rain feed),
                  notify (Zalo / SMS / dry-run), ai (R7 service + shadow), db (migrations, loader), packs (pack readers)
   config/        sensor contract v2, node registry, simulator_v1 (generated in lews-system), warning_config, notify_config
-  db/migrations/ 001–006 SQL (never edit an applied file; add a new one)
+  db/migrations/ 001–007 SQL (never edit an applied file; add a new one)
   packs/         input data packs, byte-equal to lews-system: m16_1, m16_11, lsa2_8 rasters, m14_7 model manifest, GPM
   tests/         pytest (PostgreSQL tests behind the pg marker)
   Dockerfile, Dockerfile.ai
