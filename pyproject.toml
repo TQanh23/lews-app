@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "landslide_ai"
+name = "lews-app"
 version = "1.0.0-rc1"
 description = "IoT-enabled Spatio-Temporal Landslide Early Warning System (LEWS)"
 readme = "README.md"
@@ -20,20 +20,13 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11"
 ]
-dependencies = [
+dependencies = [  # sys_split2: what backend/lews and frontend/lews_ui import (research deps stay in lews-system)
     "numpy>=1.23.0",
     "pandas>=1.5.0",
-    "scipy>=1.9.0",
-    "scikit-learn>=1.2.0",
-    "xgboost>=1.7.0",
-    "lightgbm>=3.3.0",
-    "joblib>=1.2.0",
     "pyarrow>=10.0.0",
     "pyyaml>=6.0",
-    "geopandas>=0.12.0",
-    "shap>=0.41.0",
-    "pyproj>=3.6.0",  # sys_split: imported by run_m12_13 / run_m13_1_port (Mô phỏng, HYDRUS mode)
-    "rasterio>=1.3.0"  # sys_split: src/fusion/spatial_temporal/spatial_lookup.py
+    "rasterio>=1.3.0",  # lews/fusion/spatial_temporal/spatial_lookup.py
+    "pyproj>=3.6.0"  # spatial_lookup.lookup_xy (lon/lat -> raster CRS)
 ]
 
 [project.optional-dependencies]
@@ -42,15 +35,6 @@ dev = [
     "pytest-cov>=4.0.0",
     "black>=23.0.0",
     "flake8>=6.0.0"
-]
-cv = [
-    "torch>=2.0.0",
-    "torchvision>=0.15.0",
-    "segmentation-models-pytorch>=0.3.0",
-    "opencv-python>=4.7.0"
-]
-physics = [
-    "landlab>=2.4.0"
 ]
 dashboard = [  # m16_2 test dashboard; pinned (released >= 2 weeks before 2026-11-16)
     "streamlit==1.66.1",
@@ -72,6 +56,15 @@ ai = [  # m16_14 AI service; scikit-learn/joblib = the versions R7 was saved wit
     "httpx==0.28.1"
 ]
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["src*"]
+[tool.setuptools.packages.find]  # sys_split2: backend/lews (services) and frontend/lews_ui (operator app)
+where = ["backend", "frontend"]
+include = ["lews*", "lews_ui*"]
+
+[tool.setuptools.package-data]
+lews = ["**/*.yaml"]
+lews_ui = ["static/*"]
+
+[tool.pytest.ini_options]  # run from the repo root: python -m pytest
+testpaths = ["backend/tests", "frontend/tests"]
+pythonpath = ["backend", "frontend", "backend/tests/iot", "frontend/tests"]
+markers = ["pg: needs the m16_4 PostgreSQL database (LEWS_DB_URL); skipped without it"]

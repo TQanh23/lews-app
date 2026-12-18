@@ -21,5 +21,4 @@ data/
 reports/
 results/
 .claude/
-!artifacts/results/
 .env

@@ -1,24 +1,27 @@
-# m16_4 (artifacts/decisions/m16_4_plan.md section 4): PostgreSQL 16, a one-shot loader, the test dashboard.
-# Ports are published on 127.0.0.1 only (local prototype, as m16_2). Needs .env with POSTGRES_PASSWORD (see .env.example).
-# Run: docker compose up -d --build, then open http://127.0.0.1:8501 (operator app). Stop and delete the data: docker compose down -v
-# m16_12 (artifacts/decisions/m16_12_plan.md): simulator + worker run the live loop.
-# m16_13 (artifacts/decisions/m16_13_plan.md): two apps. `ops` = operator app on http://127.0.0.1:8501 (default);
-# `dashboard` = dev app (run control "Điều khiển mô phỏng", Mô phỏng, m16_1 research pages) on http://127.0.0.1:8502,
-# started only with `docker compose --profile dev up -d`. The simulator keeps preset LEWS_LIVE_AUTOSTART (DEMO_I6)
-# running so the operator app has a node. Real sends: LEWS_NOTIFY_SEND=1 and LEWS_LIVE_CHANNEL=sms|zalo in .env, plus
-# the run's box on the dev page or LEWS_LIVE_AUTOSTART_SEND=1 for the autostart run (dry-run else).
-# m16_14 (artifacts/decisions/m16_14_plan.md): `ai` = the AI service (R7 of m14_7, http://127.0.0.1:8600/docs), the
-# only place the model is loaded; `ai_shadow` scores the live node through it (table ai_score, shown on the dev page,
-# OUT_OF_DOMAIN). Nothing in the warning chain depends on them: stop `ai` and the worker, levels and messages go on.
-# The model file (214 MB) is not in git: results/m14_7/models/R7_s17.joblib on the machine (else /health = 503).
-# m16_16 (artifacts/decisions/m16_16_plan.md, D1): `rainfeed` fetches the hourly Open-Meteo rain of the node point
-# (weather-model data, no key) into results/m16_16; the simulator also runs NOW_OPENMETEO, a node on the current dates
-# with the clock at real time. IMERG via Earth Engine: run `python -m src.live rainfeed --source imerg_ee` on the host
-# (Earth Engine login) and add NOW_IMERG to LEWS_LIVE_AUTOSTART. Levels on today's data are illustrative only.
+# LEWS prototype (lews-app, sys_split2): backend services + operator app. Experimental prototype on simulated data;
+# no operational claim. Ports are published on 127.0.0.1 only. Needs .env with POSTGRES_PASSWORD (see .env.example).
+# Run: docker compose up -d --build, then open http://127.0.0.1:8501 (operator app). Stop and delete the data:
+# docker compose down -v
+# Backend (image lews-backend, backend/Dockerfile): `loader` migrates PostgreSQL and loads the m16_1 pack (m16_4);
+# `simulator` + `worker` run the live loop (m16_12): simulated node -> QC -> health -> WSR -> fuse -> test notifications;
+# `rainfeed` fetches the hourly Open-Meteo rain of the node point (m16_16, weather-model data, no key); `ai` serves R7
+# of m14_7 (backend/Dockerfile.ai, http://127.0.0.1:8600/docs) and `ai_shadow` scores the live node through it (table
+# ai_score, OUT_OF_DOMAIN, shadow only: nothing in the warning chain reads it).
+# Frontend (image lews-frontend, frontend/Dockerfile): `ops` = operator app (Tổng quan, Theo dõi nút, Thông báo,
+# Giới thiệu), reads the live tables only. The dev app (run control, Mô phỏng, m16_1 research pages) is in lews-system.
+# Real sends: LEWS_NOTIFY_SEND=1 and LEWS_LIVE_CHANNEL=sms|zalo in .env, plus LEWS_LIVE_AUTOSTART_SEND=1 for the
+# autostart runs (dry-run else). The R7 model file (214 MB) is not in git: backend/results/m14_7/models/R7_s17.joblib
+# (copy it from lews-system results/m14_7/models), else /health = 503 and everything else runs.
 name: lews
 
 x-app-env: &app-env
   LEWS_DB_URL: postgresql+psycopg://lews:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/lews
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  image: lews-backend:sys_split2
 
 services:
   db:
@@ -39,92 +42,68 @@ services:
       retries: 30
 
   loader:
-    build: .
-    image: lews-app:m16_4
-    command: ["sh", "-c", "python -m src.db.migrate && python -m src.db.load"]
+    <<: *backend
+    command: ["sh", "-c", "python -m lews.db.migrate && python -m lews.db.load"]
     environment: *app-env
-    volumes:
-      - ./artifacts:/app/artifacts:ro
     depends_on:
       db:
         condition: service_healthy
     restart: "no"
 
-  ops:  # m16_13: operator app (Tổng quan, Theo dõi nút, Thông báo, Giới thiệu), reads the live tables only
-    build: .
-    image: lews-app:m16_4
+  ops:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: lews-frontend:sys_split2
     # inside the container Streamlit listens on 0.0.0.0 (overrides .streamlit/config.toml); the host side is 127.0.0.1
-    command: ["streamlit", "run", "src/dashboard/ops_app.py", "--server.address", "0.0.0.0", "--server.port", "8501"]
+    command: ["streamlit", "run", "lews_ui/ops_app.py", "--server.address", "0.0.0.0", "--server.port", "8501"]
     environment: *app-env
-    volumes:
-      - ./artifacts:/app/artifacts:ro
     ports:
       - "127.0.0.1:8501:8501"
     depends_on:
       loader:
         condition: service_completed_successfully
 
-  dashboard:  # dev app (m16_2 ... m16_12 pages); m16_13: port 8502, only with --profile dev
-    build: .
-    image: lews-app:m16_4
-    profiles: ["dev"]
-    command: ["streamlit", "run", "src/dashboard/app.py", "--server.address", "0.0.0.0", "--server.port", "8502"]
-    environment: *app-env
-    volumes:
-      - ./artifacts:/app/artifacts:ro
-    ports:
-      - "127.0.0.1:8502:8502"
-    depends_on:
-      loader:
-        condition: service_completed_successfully
-
-  simulator:  # m16_12: simulated node + gateway on an accelerated clock, writes live_packet / live_rain
-    build: .
-    image: lews-app:m16_4
-    command: ["python", "-m", "src.live", "simulator", "--autostart", "${LEWS_LIVE_AUTOSTART-DEMO_I6,NOW_OPENMETEO}", "--autostart-loop"]
+  simulator:
+    <<: *backend
+    command: ["python", "-m", "lews.live", "simulator", "--autostart", "${LEWS_LIVE_AUTOSTART-DEMO_I6,NOW_OPENMETEO}", "--autostart-loop"]
     environment:
       <<: *app-env
       LEWS_LIVE_AUTOSTART_SEND: ${LEWS_LIVE_AUTOSTART_SEND:-0}
     volumes:
-      - ./artifacts:/app/artifacts:ro
-      - ./satelite_data/data/gpm_imerg_csv:/app/satelite_data/data/gpm_imerg_csv:ro  # GPM rain of the simulator
-      - ./results/m16_16:/app/results/m16_16:ro  # m16_16: rain feeds written by `rainfeed` (or on the host)
+      - ./backend/results/m16_16:/app/backend/results/m16_16:ro  # m16_16: rain feeds written by `rainfeed` (or the host)
     depends_on:
       loader:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  rainfeed:  # m16_16: hourly Open-Meteo rain at the node point -> results/m16_16/rain_feed_openmeteo.parquet
-    build: .
-    image: lews-app:m16_4
-    command: ["python", "-m", "src.live", "rainfeed", "--source", "openmeteo", "--every", "900"]
+  rainfeed:
+    <<: *backend
+    command: ["python", "-m", "lews.live", "rainfeed", "--source", "openmeteo", "--every", "900"]
     volumes:
-      - ./results/m16_16:/app/results/m16_16
+      - ./backend/results/m16_16:/app/backend/results/m16_16
     restart: unless-stopped
 
-  worker:  # m16_12: QC -> health -> WSR -> fuse per bin, then test notifications (dry-run unless the 3 keys)
-    build: .
-    image: lews-app:m16_4
-    command: ["python", "-m", "src.live", "worker", "--send"]
+  worker:
+    <<: *backend
+    command: ["python", "-m", "lews.live", "worker", "--send"]
     env_file: .env  # LEWS_NOTIFY_SEND, LEWS_LIVE_CHANNEL, SMSGW_* / ZALO_* (never in the image)
     environment: *app-env
     volumes:
-      - ./artifacts:/app/artifacts:ro
-      - ./results/m16_12:/app/results/m16_12  # send log m16_12_send_log.jsonl
+      - ./backend/results/m16_12:/app/backend/results/m16_12  # send log m16_12_send_log.jsonl
     depends_on:
       loader:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  ai:  # m16_14: the AI service; no database access; the model is mounted read-only
+  ai:  # no database access; the model is mounted read-only
     build:
       context: .
-      dockerfile: Dockerfile.ai
-    image: lews-ai:m16_14
-    command: ["python", "-m", "src.ai", "serve", "--host", "0.0.0.0", "--port", "8600"]
+      dockerfile: backend/Dockerfile.ai
+    image: lews-ai:sys_split2
+    command: ["python", "-m", "lews.ai", "serve", "--host", "0.0.0.0", "--port", "8600"]
     volumes:
-      - ./artifacts:/app/artifacts:ro  # m14_7_model_manifest.json, m14_7_selected.json (tau)
-      - ./results/m14_7/models:/app/results/m14_7/models:ro  # R7_s17.joblib, checked against the manifest SHA256
+      - ./backend/results/m14_7/models:/app/backend/results/m14_7/models:ro  # R7_s17.joblib, SHA256 vs the manifest
     ports:
       - "127.0.0.1:8600:8600"
     healthcheck:
@@ -135,15 +114,12 @@ services:
       start_period: 60s
     restart: unless-stopped
 
-  ai_shadow:  # m16_14: R7 per hour of the live node via the AI service -> ai_score (shadow, OUT_OF_DOMAIN)
-    build: .
-    image: lews-app:m16_4
-    command: ["python", "-m", "src.ai", "shadow"]
+  ai_shadow:
+    <<: *backend
+    command: ["python", "-m", "lews.ai", "shadow"]
     environment:
       <<: *app-env
       LEWS_AI_URL: http://ai:8600
-    volumes:
-      - ./artifacts:/app/artifacts:ro
     depends_on:  # not on `ai`: without the service the process waits and records AI_DOWN
       loader:
         condition: service_completed_successfully

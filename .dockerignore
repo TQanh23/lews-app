@@ -1,12 +1,14 @@
-# m16_4: allow-list. data/, results/, .venv/, .git/ and everything else stay out of the image.
+# Allow-list (m16_4, sys_split2): .git/, .venv/, backend/results/ and everything else stay out of the images.
 *
 !pyproject.toml
-!src/
-!db/
-!config/
-!.streamlit/
-!tests/conftest.py
-!tests/db/
 !CLAUDE.md
+!backend/lews/
+!backend/config/
+!backend/db/
+!backend/packs/
+!backend/tests/conftest.py
+!backend/tests/db/
+!frontend/lews_ui/
+!frontend/.streamlit/
 **/__pycache__
 **/*.pyc
