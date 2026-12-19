@@ -1,13 +1,15 @@
 # m16_14 (lews-system artifacts/decisions/m16_14_plan.md section 1): the AI service image. R7 (m14_7 RF) was saved
 # with scikit-learn 1.8.0 / joblib 1.5.3 / numpy 2.4.4 (m14_7_model_manifest.json "libraries"): the same versions here.
 # No database driver, no dashboard: the service only loads the model and answers /health, /model, /predict.
+# The same image runs the LSA service (lsa2_9, `lsa` in docker-compose.yml, port 8601).
 FROM python:3.12.16-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 
 COPY pyproject.toml ./
-RUN pip install pandas==3.0.2 numpy==2.4.4 pyarrow==25.0.1 PyYAML==6.0.3 \
+# lsa2_9: rasterio + pyproj for the LSA service (lews.lsa reads the lsa2_8 rasters; versions of requirements-lock.txt)
+RUN pip install pandas==3.0.2 numpy==2.4.4 pyarrow==25.0.1 PyYAML==6.0.3 rasterio==1.5.2 pyproj==3.8.0 \
  && python -c "import tomllib; e = tomllib.load(open('pyproject.toml', 'rb'))['project']['optional-dependencies']; print('\n'.join(e['ai']))" > /tmp/extras.txt \
  && pip install -r /tmp/extras.txt
 

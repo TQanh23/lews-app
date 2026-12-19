@@ -1,0 +1,33 @@
+{
+  "files": {
+    "lsa2_9_gate_result.json": {
+      "sha256": "217f955eb00a76db8764a023f37c3a102db0d10a13e7c3e3570c716e15b19220",
+      "bytes": 2711
+    },
+    "lsa2_9_model_card.json": {
+      "sha256": "f9acc3e15afe386bc7a7a031bad1ebcf0d94c28e96b5bda53080a75b482f7c67",
+      "bytes": 6739
+    },
+    "lsa2_9_reference_points.parquet": {
+      "sha256": "ac7c71e782346443d27914b6b0a856475cbf0a4c8fb9c399535c95d1799bfe61",
+      "bytes": 233809
+    },
+    "lsa2_9_report.md": {
+      "sha256": "443557a96c8728f541cc0c636a7899a11a16725b23eef5e7ce37ebcd4251dd34",
+      "bytes": 3831
+    },
+    "lsa2_9_train_encoded.parquet": {
+      "sha256": "c0a9e8b885454ac0425cd5ddb73dd96a94106422d89606491b3e3922ec46dce7",
+      "bytes": 171012
+    }
+  },
+  "source": {
+    "repo": "TQanh23/landslide_ai",
+    "path": "artifacts/results/lsa2_9/",
+    "branch": "claude/lsa2-9-goi-mo-hinh",
+    "commit": "b57ee7b",
+    "script": "experiments/lsa/v2/lsa2_9/run_lsa2_9_package.py",
+    "plan": "artifacts/decisions/lsa2_9_plan.md"
+  },
+  "note": "byte-equal copies of the landslide_ai lsa2_9 pack; lews.lsa.model.check_pack checks every file"
+}

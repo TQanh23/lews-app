@@ -15,19 +15,21 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "backend" / "lews"
 UI = ROOT / "frontend" / "lews_ui"
-BACKEND = {"iot", "temporal", "fusion", "engine", "notify", "db", "live", "ai", "packs"}
+BACKEND = {"iot", "temporal", "fusion", "engine", "notify", "db", "live", "ai", "lsa", "packs"}
 
 # layer -> layers it must not import (m16_15 plan section 1; sys_split2: dashboard = packs + ui)
 FORBIDDEN = {
-    "iot": {"temporal", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "temporal": {"iot", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "fusion": {"live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "engine": {"live", "notify", "db", "packs", "ui", "ai"},
-    "notify": {"iot", "temporal", "fusion", "live", "db", "packs", "ui", "ai", "engine"},
-    "db": {"iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # load.py verifies and loads packs
-    "packs": {"iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # repository reads db
-    "live": {"ui", "packs", "db", "ai"},
-    "ai": {"fusion", "notify", "db", "packs", "ui", "engine"},  # m16_14 (service AI)
+    "iot": {"temporal", "fusion", "live", "notify", "db", "packs", "ui", "ai", "lsa", "engine"},
+    "temporal": {"iot", "fusion", "live", "notify", "db", "packs", "ui", "ai", "lsa", "engine"},
+    "fusion": {"live", "notify", "db", "packs", "ui", "ai", "lsa", "engine"},
+    "engine": {"live", "notify", "db", "packs", "ui", "ai", "lsa"},
+    "notify": {"iot", "temporal", "fusion", "live", "db", "packs", "ui", "ai", "lsa", "engine"},
+    "db": {"iot", "temporal", "fusion", "live", "notify", "ui", "ai", "lsa", "engine"},  # load.py verifies and loads packs
+    "packs": {"iot", "temporal", "fusion", "live", "notify", "ui", "ai", "lsa", "engine"},  # repository reads db
+    "live": {"ui", "packs", "db", "ai", "lsa"},
+    "ai": {"fusion", "notify", "db", "packs", "ui", "engine", "lsa"},  # m16_14 (service AI)
+    # lsa2_9: service LSA (bản đồ nhạy cảm); chỉ đọc lsa2_8 qua fusion.spatial_lookup; không ai trong chuỗi cảnh báo dùng nó
+    "lsa": {"iot", "temporal", "engine", "live", "notify", "db", "packs", "ui", "ai"},
     "ui": set(),  # top layer: the operator app may read every layer (its own limits: frontend/tests/ops_check.py)
 }
 

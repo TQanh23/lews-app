@@ -6,7 +6,10 @@
 # `simulator` + `worker` run the live loop (m16_12): simulated node -> QC -> health -> WSR -> fuse -> test notifications;
 # `rainfeed` fetches the hourly Open-Meteo rain of the node point (m16_16, weather-model data, no key); `ai` serves R7
 # of m14_7 (backend/Dockerfile.ai, http://127.0.0.1:8600/docs) and `ai_shadow` scores the live node through it (table
-# ai_score, OUT_OF_DOMAIN, shadow only: nothing in the warning chain reads it).
+# ai_score, OUT_OF_DOMAIN, shadow only: nothing in the warning chain reads it). `lsa` (lsa2_9, same image) serves the
+# LSA v2 Yên Bái susceptibility map and model with a demo map page on http://127.0.0.1:8601 (model file
+# backend/results/lsa2_8/models/lsa_v2_et_yenbai_lsa2_8.joblib, copied from landslide_ai models/lsa/v2/; else /health
+# = 503 and the map endpoints still answer).
 # Frontend (image lews-frontend, frontend/Dockerfile): `ops` = operator app (Tổng quan, Theo dõi nút, Thông báo,
 # Giới thiệu), reads the live tables only. The dev app (run control, Mô phỏng, m16_1 research pages) is in lews-system.
 # Real sends: LEWS_NOTIFY_SEND=1 and LEWS_LIVE_CHANNEL=sms|zalo in .env, plus LEWS_LIVE_AUTOSTART_SEND=1 for the
@@ -110,6 +113,24 @@ services:
       - "127.0.0.1:8600:8600"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8600/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+
+  lsa:  # lsa2_9: LSA v2 (lsa2_8 Yên Bái map + model) API and demo map page; no database; nothing else depends on it
+    image: lews-ai:sys_split2  # same image as `ai` (Dockerfile.ai: scikit-learn 1.8.0, rasterio, pyproj)
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.ai
+    command: ["python", "-m", "lews.lsa", "serve", "--host", "0.0.0.0", "--port", "8601"]
+    volumes:
+      - ./backend/results/lsa2_8/models:/app/backend/results/lsa2_8/models:ro  # lsa_v2_et_yenbai_lsa2_8.joblib
+    ports:
+      - "127.0.0.1:8601:8601"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8601/health', timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 3

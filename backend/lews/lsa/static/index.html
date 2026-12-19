@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LSA v2 · Bản đồ nhạy cảm sạt lở Yên Bái (demo)</title>
+<link rel="stylesheet" href="/static/leaflet.css">
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #wrap { display: flex; height: 100%; }
+  #map { flex: 1; background: #f4f4f2; }
+  #side { width: 340px; padding: 14px 16px; overflow-y: auto; border-left: 1px solid #ddd; font-size: 14px; }
+  h1 { font-size: 17px; margin: 0 0 6px; }
+  .muted { color: #666; font-size: 12.5px; }
+  .warn { background: #fff6e0; border: 1px solid #f0d58c; padding: 8px 10px; border-radius: 6px; font-size: 12.5px; }
+  .legend span { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 6px; }
+  td { padding: 3px 4px; border-bottom: 1px solid #eee; vertical-align: top; }
+  td:first-child { color: #555; width: 45%; }
+  .ok { color: #1e7e34; } .bad { color: #b02a37; }
+  code { font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="map"></div>
+  <div id="side">
+    <h1>LSA v2 · Bản đồ nhạy cảm Yên Bái</h1>
+    <div class="muted">Mô hình ExtraTrees lsa2_8, đóng gói và kiểm ở lsa2_9. Bấm vào bản đồ để tra một điểm.</div>
+    <p class="warn">Bản đồ xếp hạng mức nhạy cảm tương đối trong tỉnh; không phải bản đồ hiểm họa, không phải xác suất
+      xảy ra trượt lở, không dùng cho cảnh báo. Vùng ngoài miền huấn luyện (màu nhạt) kém tin cậy hơn.</p>
+    <div class="legend">
+      <div><span style="background:#E67E22"></span>Cao (top 10% diện tích tỉnh)</div>
+      <div><span style="background:#F1C40F"></span>Trung bình (top 10–20%)</div>
+      <div><span style="background:#2ECC71"></span>Thấp (còn lại)</div>
+      <div class="muted">Màu nhạt hơn: ngoài miền huấn luyện. Trong suốt: nước, thiếu dữ liệu hoặc ngoài tỉnh.</div>
+    </div>
+    <h3 style="font-size:15px;margin:14px 0 4px">Điểm đã chọn</h3>
+    <div id="pt" class="muted">Chưa chọn điểm.</div>
+    <h3 style="font-size:15px;margin:14px 0 4px">Trạng thái dịch vụ</h3>
+    <div id="health" class="muted">Đang kiểm…</div>
+    <p class="muted">API: <a href="/docs">/docs</a> · <code>GET /point?lon=&amp;lat=</code> ·
+      <code>POST /predict</code> · <code>GET /model</code></p>
+  </div>
+</div>
+<script src="/static/leaflet.js"></script>
+<script>
+const LABEL = {High: "Cao", Medium: "Trung bình", Low: "Thấp", UNKNOWN: "Không xác định"};
+const STATUS = {OK: "Có dữ liệu", NO_DATA: "Pixel bị che (nước, thiếu dữ liệu) hoặc ngoài tỉnh",
+                OUTSIDE_MAP: "Ngoài phạm vi bản đồ"};
+const map = L.map("map", {zoomSnap: 0.25});
+let marker = null;
+
+function row(k, v) { return `<tr><td>${k}</td><td>${v}</td></tr>`; }
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  return {ok: r.ok, body: await r.json()};
+}
+
+(async () => {
+  const b = (await getJSON("/overlay.json")).body;
+  const bounds = [[b.south, b.west], [b.north, b.east]];
+  map.fitBounds(bounds);
+  L.imageOverlay("/overlay.png", bounds, {opacity: 1, interactive: false}).addTo(map);
+  try {
+    const d = await (await fetch("/districts.geojson")).json();
+    L.geoJSON(d, {style: {color: "#555", weight: 1, fill: false},
+      onEachFeature: (f, l) => l.bindTooltip(f.properties.name_vn || f.properties.name, {sticky: true})}).addTo(map);
+  } catch (e) { /* outlines are only for orientation */ }
+
+  const h = await getJSON("/health");
+  const hb = h.body;
+  document.getElementById("health").innerHTML = h.ok
+    ? `<span class="ok">Mô hình: OK</span> (${hb.model_status === "IDENTICAL_FILE" ? "đúng file lsa2_8" :
+        "dựng lại, dự đoán trùng lsa2_8"})<br><span class="muted">tải trong ${hb.loaded_s} s</span>`
+    : `<span class="bad">Mô hình: ${hb.status}</span><br><span class="muted">${hb.error || ""}<br>Tra điểm trên bản đồ vẫn chạy.</span>`;
+})();
+
+map.on("click", async (e) => {
+  const {lat, lng} = e.latlng;
+  if (marker) marker.remove();
+  marker = L.circleMarker(e.latlng, {radius: 6, color: "#000", weight: 2, fillOpacity: 0}).addTo(map);
+  const p = (await getJSON(`/point?lon=${lng.toFixed(6)}&lat=${lat.toFixed(6)}`)).body;
+  let html = `<table>${row("Kinh độ, vĩ độ", `${p.lon.toFixed(5)}, ${p.lat.toFixed(5)}`)}`;
+  html += row("Trạng thái", STATUS[p.status] || p.status);
+  if (p.status === "OK") {
+    html += row("Lớp", `<b>${LABEL[p.class]}</b>`);
+    html += row("Điểm xếp hạng", p.score.toFixed(3));
+    html += row("Miền huấn luyện", p.outside_training_domain ? '<span class="bad">ngoài miền</span>' : "trong miền");
+  }
+  if (p.pixel) html += row("Pixel 30 m (hàng, cột)", `${p.pixel.row}, ${p.pixel.col}`);
+  html += "</table>";
+  document.getElementById("pt").innerHTML = html;
+  marker.bindTooltip(p.status === "OK" ? `${LABEL[p.class]} · ${p.score.toFixed(2)}` : STATUS[p.status]).openTooltip();
+});
+</script>
+</body>
+</html>
