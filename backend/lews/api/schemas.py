@@ -80,3 +80,73 @@ class Node(BaseModel):
     silent_min: int | None
     last_alert: LastAlert | None
     site: Site | None
+
+
+class States(BaseModel):
+    """Columns of live_state for the node chart (one list per column, same length), newest run of the node."""
+    node_id: str
+    run_id: int
+    rain_provenance: str | None
+    days: int
+    ts_utc: list[datetime]
+    value_60: list[float | None]
+    rain_10min: list[float | None]
+    rain_72h: list[float | None]
+    value_tilt: list[float | None]
+    wsr_alarm: list[bool]
+    level: list[Level]
+
+
+class Alert(BaseModel):
+    run_id: int
+    event_id: str
+    node_id: str | None
+    ts_utc: datetime
+    level: str | None
+    prev_level: str | None
+    kind: Literal["RAISE", "ESCALATE", "DEGRADED"]
+    status: str
+    channel: str | None
+    text: str | None
+    detected_wall: datetime  # the app marks a row "mới" while server_now_utc - detected_wall < 60 s
+
+
+class Facets(BaseModel):
+    nodes: list[str]
+    statuses: list[str]
+
+
+class AlertPage(BaseModel):
+    items: list[Alert]
+    total: int
+    next_cursor: str | None
+    server_now_utc: datetime
+    facets: Facets | None  # only on the first page (no cursor)
+
+
+class LevelInfo(BaseModel):
+    code: str
+    name: str
+    color: str
+    level: int | None
+
+
+class Meta(BaseModel):
+    levels: list[LevelInfo]  # warning_config.yaml order
+    matrix: dict[str, str]  # "<spatial>_<temporal>" -> level
+    wsr: dict[str, float | None]  # kappa, r_mm
+    notify: dict[str, str | int | float | bool]  # min_level, cooldown_h, notify_degraded, max_messages_per_run
+
+
+class HiMap(BaseModel):
+    url: str
+    bounds: list[list[float]]
+    zoom_min: int
+
+
+class MapInfo(BaseModel):
+    bounds: list[list[float]]  # [[south, west], [north, east]] (Leaflet order)
+    class_colors: dict[str, dict[str, str]]
+    downscale_factor: int
+    base_png: str
+    hi: HiMap | None  # None without the m16_11 pack

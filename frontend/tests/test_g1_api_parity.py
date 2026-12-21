@@ -2,8 +2,9 @@
 
 /api/nodes against lews_ui.ops.nodes (every field of the node table and the node page), the dot positions of
 ops.province_map, and /api/status against ops.live_status / run_mode / lag_h at the API's own instant. Floats are
-compared NaN-aware (invariant 6). Lives with lews_ui and goes with it (plan step 11); the result is recorded in
-lews-system artifacts/gates/m17_1_gate_result.json. /api/alerts is added in step 3.
+compared NaN-aware (invariant 6). /api/alerts against the Thông báo table (with and without the historical part) and
+the 5 latest messages of Tổng quan. Lives with lews_ui and goes with it (plan step 11); the result is recorded in
+lews-system artifacts/gates/m17_1_gate_result.json.
 """
 import math
 
@@ -106,3 +107,47 @@ def test_status_equal_ops(db):
     fast = [r for r in running if not ops.is_now(r)]
     latest = [x["ts_utc"] for x in (st.last_state(r["run_id"]) for r in fast) if x]
     assert ts(s["replay_data_until_utc"]) == (max(latest) if latest else None)
+
+
+def _all_pages(c, **params) -> list:
+    """Every alert of /api/alerts, following next_cursor (limit 7 so the paging itself is exercised)."""
+    out, cur = [], None
+    while True:
+        page = c.get("/api/alerts", params={**params, "limit": 7, **({"cursor": cur} if cur else {})}).json()
+        out += page["items"]
+        cur = page["next_cursor"]
+        if not cur:
+            return out
+
+
+def _rows(items) -> list:
+    return [(a["run_id"], a["event_id"], pd.Timestamp(a["ts_utc"]), a["node_id"] or "–", a["level"], a["prev_level"],
+             a["kind"], a["status"], a["channel"], a["text"]) for a in items]
+
+
+@pytest.mark.parametrize("backfill", [False, True])
+def test_alerts_page_equal_ops(db, backfill):
+    """The Thông báo panel: all_alerts, node from runs(limit=500), BACKFILL hidden unless the box is ticked."""
+    url, st = db
+    c = TestClient(create_app(url))
+    al = st.all_alerts()
+    node_of = {r["run_id"]: r["node_id"] for r in st.runs(limit=500)}
+    if not backfill:
+        al = al[al["status"] != "BACKFILL"]
+    na = lambda v: None if v is None or (isinstance(v, float) and math.isnan(v)) else v  # noqa: E731  NaN-aware
+    want = [(int(r["run_id"]), r["event_id"], pd.Timestamp(r["ts_utc"]), node_of.get(r["run_id"]) or "–", na(r["level"]),
+             na(r["prev_level"]), r["kind"], r["status"], na(r["channel"]), na(r["text"])) for r in al.to_dict("records")]
+    got = _rows(_all_pages(c, include_backfill=str(backfill).lower()))
+    assert len(got) == len(want) and got == want
+    first = c.get("/api/alerts", params={"include_backfill": str(backfill).lower()}).json()
+    assert first["total"] == len(want)
+
+
+def test_latest_five_equal_overview(db):
+    """Tổng quan "Thông báo gần nhất": all_alerts(limit=50) without BACKFILL, first 5."""
+    url, st = db
+    al = st.all_alerts(limit=50)
+    al = al[al["status"] != "BACKFILL"].head(5)
+    got = TestClient(create_app(url)).get("/api/alerts", params={"limit": 5}).json()["items"]
+    assert [(a["run_id"], a["event_id"]) for a in got] == [(int(r["run_id"]), r["event_id"])
+                                                          for r in al.to_dict("records")]

@@ -11,21 +11,23 @@ import os
 import sqlite3
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 
-from lews.api import schemas, views
+from lews.api import queries, schemas, views
 from lews.live.store import Store, live_url
+from lews.packs import data
 
 VERSION = "m17_1"
 ENV_CORS = "LEWS_API_CORS_ORIGINS"
 CORS_DEFAULT = "http://localhost:5173,http://127.0.0.1:5173"  # Vite dev server; deployed pages call /api same-origin
 STATEMENT_TIMEOUT_MS = 3000
+CACHE_STATIC = "public, max-age=86400"
 
 
 def read_only_engine(url: str):
@@ -87,5 +89,57 @@ def create_app(url: str = None) -> FastAPI:
     @app.get("/api/nodes", response_model=list[schemas.Node])
     def nodes():
         return views.nodes(store())
+
+    @app.get("/api/nodes/{node_id}/states", response_model=schemas.States)
+    def node_states(node_id: str, days: int = 7):
+        if days not in queries.WINDOW_DAYS:
+            raise HTTPException(422, f"days must be one of {queries.WINDOW_DAYS}")
+        out = queries.states(store(), node_id, days)
+        if out is None:
+            raise HTTPException(404, "unknown node")
+        return out
+
+    @app.get("/api/alerts", response_model=schemas.AlertPage)
+    def alerts(node_id: str | None = None, status: str | None = None, include_backfill: bool = False,
+               limit: int = Query(50, ge=1, le=200), cursor: str | None = None):
+        try:
+            cur = queries.decode_cursor(cursor) if cursor else None
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        statuses = [s.strip() for s in status.split(",") if s.strip()] if status else None
+        return queries.alerts(store(), node_id=node_id or None, statuses=statuses,
+                              include_backfill=include_backfill, limit=limit, cur=cur)
+
+    @app.get("/api/meta", response_model=schemas.Meta)
+    def meta(response: Response):
+        response.headers["Cache-Control"] = CACHE_STATIC
+        return queries.meta()
+
+    @app.get("/api/map", response_model=schemas.MapInfo)
+    def map_info(response: Response):
+        response.headers["Cache-Control"] = CACHE_STATIC
+        return queries.map_info()
+
+    @app.get("/api/map/districts")
+    def map_districts(response: Response):
+        response.headers["Cache-Control"] = CACHE_STATIC
+        return {"type": "FeatureCollection", "features": data.districts()}
+
+    @app.get("/api/map/base.png")
+    def map_base_png():
+        p = data.map_png()
+        return FileResponse(p, media_type="image/png",
+                            headers={"ETag": queries.file_etag(str(p)), "Cache-Control": CACHE_STATIC})
+
+    @app.get("/api/map/30m.png")
+    def map_30m_png():
+        hi = data.map_30m_bounds()
+        if not hi:
+            raise HTTPException(404, "30m map not available")
+        p = data.static_file(hi["file"])
+        if not p.exists():
+            raise HTTPException(404, "30m map not available")
+        return FileResponse(p, media_type="image/png",
+                            headers={"ETag": queries.file_etag(str(p)), "Cache-Control": CACHE_STATIC})
 
     return app
