@@ -1,6 +1,7 @@
-import { NavLink, Outlet } from "react-router"
+import { NavLink, Outlet, useLocation } from "react-router"
 import { Toaster } from "sonner"
 import { Banner } from "./Banner"
+import { RouteBoundary } from "./RouteBoundary"
 import { StatusBar } from "./StatusBar"
 import { useNewAlertToasts } from "./useNewAlertToasts"
 
@@ -14,6 +15,7 @@ const PAGES = [
 
 export function Layout() {
   useNewAlertToasts()
+  const { pathname } = useLocation()
   return (
     <div className="mx-auto flex min-h-svh max-w-7xl flex-col gap-3 p-4">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -35,7 +37,9 @@ export function Layout() {
       <Banner />
       <StatusBar />
       <main className="flex-1">
-        <Outlet />
+        <RouteBoundary key={pathname.split("/")[1]}>
+          <Outlet />
+        </RouteBoundary>
       </main>
       <Toaster position="bottom-right" visibleToasts={3} />
     </div>

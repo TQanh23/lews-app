@@ -137,3 +137,12 @@
 @media (prefers-reduced-motion: no-preference) {
   .lews-pulse { animation: lews-pulse 1.2s ease-in-out infinite; }
 }
+.lews-px { image-rendering: pixelated; }
+.lews-lbl {
+  font: 600 12px sans-serif;
+  color: #111;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff;
+  pointer-events: none;
+}

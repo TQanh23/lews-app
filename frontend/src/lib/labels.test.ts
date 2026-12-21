@@ -18,6 +18,11 @@ describe("G4 wording", () => {
     expect(sources.filter((p) => re.test(readFileSync(p, "utf8")))).toEqual([])
   })
 
+  it('no file under src/ other than lib/labels.ts and *.test.* contains "mô phỏng"', () => {
+    const others = sources.filter((p) => !p.endsWith(join("lib", "labels.ts")))
+    expect(others.filter((p) => /mô phỏng/i.test(readFileSync(p, "utf8")))).toEqual([])
+  })
+
   it("every banner says simulated and not an official warning", () => {
     for (const b of Object.values(BANNERS)) {
       expect(b).toContain("mô phỏng")

@@ -56,6 +56,17 @@ describe("layout", () => {
     expect(screen.getByText("Dịch vụ ngừng")).toBeInTheDocument()
     expect(screen.getByRole("note")).toHaveTextContent(BANNERS.replay)
   })
+
+  it("shows API_DOWN when the API does not answer", async () => {
+    server.use(
+      http.get("*/api/status", () => HttpResponse.error()),
+      http.get("*/api/alerts", () => HttpResponse.error()),
+      http.get("*/api/nodes", () => HttpResponse.error()),
+    )
+    renderApp()
+    await waitFor(() => expect(screen.getByText("Không gọi được máy chủ API")).toBeInTheDocument(), { timeout: 4000 })
+    expect(screen.getByText("chưa có dữ liệu")).toBeInTheDocument()
+  })
 })
 
 it("status parts follow ops.status_bar", () => {

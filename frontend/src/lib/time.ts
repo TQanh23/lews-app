@@ -23,3 +23,9 @@ export function vnClock(t: string | null | undefined): string {
   const d = local(t)
   return d ? `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}` : "–"
 }
+
+export function vnShort(ms: number): string {
+  if (Number.isNaN(ms)) return "–"
+  const d = new Date(ms + OFFSET_MS)
+  return `${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`
+}

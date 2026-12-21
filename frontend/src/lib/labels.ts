@@ -48,6 +48,8 @@ export const STATUS = {
   PAUSED: { color: "#F1C40F", label: "Tạm dừng: không có gói mới" },
   DOWN: { color: "#E74C3C", label: "Dịch vụ ngừng" },
 } as const
+// m17_1: the API itself does not answer (not in ops.py: Streamlit reads the database directly).
+export const API_DOWN = { color: "#E74C3C", label: "Không gọi được máy chủ API" } as const
 
 export const STATUS_VI: Record<string, string> = {
   REQUESTED: "đang chờ simulator", RUNNING: "đang chạy", FINISHED: "đã chạy hết", STOPPED: "đã dừng", FAILED: "lỗi",
