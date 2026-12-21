@@ -11,5 +11,15 @@
 !backend/tests/db/
 !frontend/lews_ui/
 !frontend/.streamlit/
+# m17_1 step 8: React app sources for frontend/Dockerfile.web (node_modules and dist stay out)
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/vite.config.ts
+!frontend/tsconfig.json
+!frontend/tsconfig.app.json
+!frontend/tsconfig.node.json
+!frontend/src/
+!frontend/nginx.conf
 **/__pycache__
 **/*.pyc
