@@ -1,6 +1,7 @@
 """m13_1: the src simulator against the m12_14 script fixtures, water balance, contract v2 export, envelopes,
 scenarios. All data is SIMULATED_SENSOR (GPM rain: HISTORICAL_REMOTE_SENSING input)."""
 import math
+import os
 
 import numpy as np
 import pandas as pd
@@ -32,6 +33,9 @@ def test_fixture_manifest_hashes():
         assert hashlib.sha256((FIXTURE_DIR / f).read_bytes()).hexdigest() == h, f
 
 
+KNOWN_PLATFORM_ULP = {"theta_20": 1e-14, "rain_input": 1e-16}  # m17_1 D1: field -> max |diff| off Windows
+
+
 def test_seed_equivalence_one_node_per_site():
     """G1 subset: the first branch C fixture node of each site and the Markov node, every field."""
     rows = [int(PAR.index[(PAR["branch"] == "C") & (PAR["site"] == s)][0]) for s in
@@ -39,7 +43,17 @@ def test_seed_equivalence_one_node_per_site():
     df = run_equivalence(rows=rows)
     bad = df[~df["equal"]]
     assert bad.empty, bad.to_string()
-    assert df["exact"].all()
+    if os.environ.get("LEWS_GOLDEN_EXACT", "1") != "0":
+        assert df["exact"].all()
+        return
+    # m17_1 D1 (option A): LEWS_GOLDEN_EXACT=0 is set only in the Linux CI job. The fixtures were made on Windows;
+    # on another CPU / libm, numpy's vectorised exp/log round two fields 1-2 ulp differently (measured 3.6e-15 and
+    # 2.8e-17). Those two may differ up to their bound; every other field stays bit-exact. Windows runs keep "1".
+    inexact = df[~df["exact"]]
+    other = inexact[~inexact["field"].isin(list(KNOWN_PLATFORM_ULP))]
+    assert other.empty, other.to_string()
+    over = inexact[inexact["max_abs_diff"] > inexact["field"].map(KNOWN_PLATFORM_ULP)]
+    assert over.empty, over.to_string()
 
 
 def test_config_from_row_markov():

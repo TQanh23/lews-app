@@ -1,0 +1,18 @@
+{
+  "what": "m17_1 step 9: R7 inputs (21 FEATURES, float32) and the p frozen in m16_7, for model-gate.yml",
+  "source": "lews-system artifacts/results/m16_7/m16_7_series.parquet",
+  "source_sha256": "cd3b1c287351d7a361a8137185ca3978a46593235909216a00700403f9cfebdc",
+  "run": "TT_ROSETTA3_Ks1_B2p_150_ET0_2025",
+  "node_k": 0,
+  "provenance": "SIMULATED_SENSOR",
+  "rain_provenance": "HISTORICAL_REMOTE_SENSING",
+  "output_type": "MODEL_OUTPUT",
+  "role": "SHADOW",
+  "rows": 5136,
+  "alarms": 27,
+  "model_sha256": "b6997766a87ddcf59057d543310439ff69a924ee26f995902a7c7febe1bd60ab",
+  "manifest_sha256": "fe4b933be3e22ab49d047bdf1d5e61fce7ef1bbe7359fb8518d83882baf5419d",
+  "tau": 0.02758531617629184,
+  "tolerance_abs_p": 1e-12,
+  "note": "p of m16_7 taken at the hour-end bin 6k+5 (m16_14 G2); features rebuilt with lews.ai.features.features_from_bins"
+}

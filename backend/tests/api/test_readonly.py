@@ -8,10 +8,9 @@ import os
 from pathlib import Path
 
 import pytest
+from lews.api.app import create_app, read_only_engine
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
-
-from lews.api.app import create_app, read_only_engine
 
 API = Path(__file__).resolve().parents[2] / "lews" / "api"
 WRITE_METHODS = ("request_run", "update_run", "request_stop", "set_speed", "emit", "write_states", "insert_alerts",

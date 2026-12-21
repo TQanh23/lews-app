@@ -44,7 +44,7 @@ def read_only_engine(url: str):
     return create_engine(url, connect_args={"options": opts}, pool_pre_ping=True)
 
 
-def create_app(url: str = None) -> FastAPI:
+def create_app(url: str | None = None) -> FastAPI:
     """url: database URL (default live_url()). A missing or unreachable database leaves the app up: every endpoint
     then answers 503 DB_DOWN, so the page can show the outage instead of failing."""
     app = FastAPI(title="LEWS API chỉ đọc (m17_1)", version=VERSION,

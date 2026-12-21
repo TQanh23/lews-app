@@ -2,7 +2,6 @@
 missing live database, with the schema of lews.api.schemas (plan section 5)."""
 import pytest
 from fastapi.testclient import TestClient
-
 from lews.api import views
 from lews.api.app import create_app
 from lews.live import core
@@ -50,7 +49,7 @@ def test_status_filled(filled):
 
 
 def test_status_mixed(mixed):
-    url, st = mixed
+    url, _ = mixed
     s = client(url).get("/api/status").json()
     assert s["mode"] == "now"  # the replay run has finished: only the two current-time runs are active
     feeds = {core.PRESETS[p]["params"].get("rain_feed") for p in ("NOW_OPENMETEO", "NOW_REPLAY2017")}

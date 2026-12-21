@@ -1,6 +1,5 @@
 """m17_1 tests for static endpoints: /api/meta, /api/map, /api/map/districts, /api/map/base.png, /api/map/30m.png."""
 from fastapi.testclient import TestClient
-
 from lews.api.app import create_app
 from lews.packs import data
 

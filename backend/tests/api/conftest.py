@@ -1,7 +1,6 @@
 """Live databases for the m17_1 API tests, filled the same way as the operator app tests (frontend/tests): SQLite files
 written by the real simulator and worker (lews.live.check.drive, now_check.start_running), then read by the API."""
 import pytest
-
 from lews.live import check, core, now_check
 from lews.live.store import Store
 

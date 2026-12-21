@@ -37,7 +37,7 @@ def decode_cursor(cursor: str) -> tuple[datetime, int, str]:
         raise ValueError("invalid cursor")
     ts_s, run_id, event_id = items
     if not isinstance(ts_s, str) or isinstance(run_id, bool) or not isinstance(run_id, int) or not isinstance(event_id, str):
-        raise ValueError("invalid cursor")
+        raise ValueError("invalid cursor")  # noqa: TRY004  app.py maps ValueError to 422
     try:
         t = utc(ts_s)
     except Exception as e:
