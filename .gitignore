@@ -23,3 +23,7 @@ results/
 .claude/
 .env
 docker-compose.override.yml
+# m17_1 React app (frontend/)
+node_modules/
+dist/
+*.tsbuildinfo

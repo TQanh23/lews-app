@@ -1,0 +1,46 @@
+import { readFileSync, readdirSync, statSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { describe, expect, it } from "vitest"
+import { ALERT_VI, BANNERS, HEALTH_VI, NODE_STATUS, SOURCE_LINES, STATUS, STATUS_VI, SUSC, expandKeys } from "./labels"
+
+const SRC = resolve(__dirname, "..")
+const files = (d: string): string[] =>
+  readdirSync(d).flatMap((f) => {
+    const p = join(d, f)
+    return statSync(p).isDirectory() ? files(p) : [p]
+  })
+
+describe("G4 wording", () => {
+  // Test files name the banned words; everything else under src/ must not contain them.
+  const sources = files(SRC).filter((p) => !/\.test\.tsx?$/.test(p))
+  const banned = [/realtime/i, /real-time/i, /real time/i, /emergency/i, /evacuat/i, /báo động/i, /sơ tán/i, /khẩn cấp/i, /ai_score/i, /\bR7\b/]
+  it.each(banned)("no %s in src/", (re) => {
+    expect(sources.filter((p) => re.test(readFileSync(p, "utf8")))).toEqual([])
+  })
+
+  it("every banner says simulated and not an official warning", () => {
+    for (const b of Object.values(BANNERS)) {
+      expect(b).toContain("mô phỏng")
+      expect(b).toContain("không phải cảnh báo chính thức")
+    }
+    expect(STATUS.LIVE.label).toBe("Đang cập nhật liên tục")
+  })
+})
+
+describe("texts equal lews_ui/ops.py", () => {
+  // Join Python's implicit string concatenation ("a "\n   "b") so each text is one substring of the file.
+  const ops = readFileSync(resolve(SRC, "../lews_ui/ops.py"), "utf8").replace(/"\s*\n\s*"/g, "")
+  const texts = [
+    ...Object.values(BANNERS), ...Object.values(SOURCE_LINES), ...Object.values(STATUS).map((s) => s.label),
+    ...Object.values(STATUS_VI), ...Object.values(NODE_STATUS), ...Object.values(ALERT_VI), ...Object.values(HEALTH_VI), SUSC,
+  ]
+  it.each(texts)("%s", (t) => expect(ops).toContain(`"${t}"`))
+})
+
+describe("expandKeys (ops.expand_keys)", () => {
+  it("replay keeps the keys", () => expect(expandKeys(["node", "rain", "clock"], "replay", false)).toEqual(["node", "rain", "clock"]))
+  it("now replaces rain and clock", () =>
+    expect(expandKeys(["node", "rain", "clock"], "now", true)).toEqual(["node", "rain_now", "replay_now", "clock_now"]))
+  it("mixed keeps both", () =>
+    expect(expandKeys(["rain", "clock"], "mixed", false)).toEqual(["rain", "rain_now", "clock", "clock_now"]))
+})
