@@ -1,0 +1,48 @@
+# m17_1 step 9 (plan section 9b, invariant 7): the real R7 (214 MB, Release asset model-r7-s17, not in git) is checked
+# against its manifest (SHA256, the 21 feature names in order, tau) and against p frozen in m16_7 (|dp| <= 1e-12, same
+# alarms), plus /health and /predict. No retraining. R7 is a shadow model: nothing here feeds levels or messages.
+name: model-gate
+
+on:
+  pull_request:
+    paths:
+      - backend/lews/ai/**
+      - backend/packs/m14_7/**
+      - backend/Dockerfile.ai
+      - backend/tests/ai/**
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  model-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEWS_R7_REQUIRED: "1"  # a missing or wrong model fails instead of skipping
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Model SHA256 from the manifest
+        id: sha
+        run: |
+          sha=$(python3 -c "import json; m=json.load(open('backend/packs/m14_7/m14_7_model_manifest.json')); print([f['sha256'] for f in m['models']['R7']['files'] if f['path'].endswith('R7_s17.joblib')][0])")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5.1.0
+        id: cache
+        with:
+          path: backend/results/m14_7/models/R7_s17.joblib
+          key: r7-s17-${{ steps.sha.outputs.sha }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download model-r7-s17 -p R7_s17.joblib -D backend/results/m14_7/models
+      - run: echo "${{ steps.sha.outputs.sha }}  backend/results/m14_7/models/R7_s17.joblib" | sha256sum -c -
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - run: pip install -r requirements-lock.txt && pip install -e . --no-deps
+      - run: python -m pytest -q -p no:cacheprovider backend/tests/ai
