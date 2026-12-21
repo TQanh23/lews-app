@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import L, { type LatLngBoundsExpression } from "leaflet"
 import "leaflet/dist/leaflet.css"
 import {
@@ -11,6 +11,7 @@ import {
   Marker,
   Popup,
   Tooltip,
+  useMap,
   useMapEvents,
 } from "react-leaflet"
 import type { LevelInfo, MapInfo, Node } from "@/api/client"
@@ -67,14 +68,31 @@ function DistrictTooltip({ p }: { p: DistrictProps }) {
   )
 }
 
+function FitBounds({ fit, fallback }: { fit?: [[number, number], [number, number]]; fallback: LatLngBoundsExpression }) {
+  const map = useMap()
+  const mounted = useRef(false)
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true
+      if (!fit) return
+    }
+    map.fitBounds(fit ?? fallback, { padding: [12, 12] })
+  }, [map, fit, fallback])
+  return null
+}
+
 export function ProvinceMap({
   nodes,
   levels,
   height,
+  fit,
+  legendOpen = false,
 }: {
   nodes: Node[]
   levels: Record<string, LevelInfo>
   height: number
+  fit?: [[number, number], [number, number]]
+  legendOpen?: boolean
 }) {
   const info = useMapInfo().data
   const districts = useDistricts().data
@@ -112,7 +130,8 @@ export function ProvinceMap({
       className="w-full rounded-md border"
       style={{ height }}
     >
-      <LayersControl position="topright" collapsed>
+      <FitBounds fit={fit} fallback={info.bounds as LatLngBoundsExpression} />
+      <LayersControl position="topright" collapsed={!legendOpen}>
         <LayersControl.Overlay checked name={SUSC}>
           <LayerGroup>
             <SuscOverlay info={info} />

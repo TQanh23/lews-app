@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { getAlerts, getDistricts, getMapInfo, getMeta, getNodes, getNodeStates, getStatus, type LevelInfo } from "./client"
 
 export const REFRESH_MS = 5_000
@@ -32,6 +32,32 @@ export const useNodeAlerts = (id: string | undefined) =>
     queryKey: ["alerts", "node", id],
     queryFn: () => getAlerts({ node_id: id, limit: 200 }),
     enabled: !!id,
+    ...live,
+  })
+
+export const useAlertFeed = (f: { nodes: string[]; statuses: string[]; includeBackfill: boolean }) =>
+  useInfiniteQuery({
+    queryKey: ["alerts", "feed", f],
+    queryFn: ({ pageParam }) =>
+      getAlerts({
+        limit: 50,
+        node_id: f.nodes.join(",") || undefined,
+        status: f.statuses.join(",") || undefined,
+        include_backfill: f.includeBackfill,
+        cursor: pageParam,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    refetchInterval: (q) => ((q.state.data?.pages.length ?? 0) > 1 ? false : poll(q)),
+    refetchIntervalInBackground: false,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  })
+
+export const useAlertFacets = (includeBackfill: boolean) =>
+  useQuery({
+    queryKey: ["alerts", "facets", includeBackfill],
+    queryFn: () => getAlerts({ limit: 1, include_backfill: includeBackfill }).then((p) => p.facets),
     ...live,
   })
 

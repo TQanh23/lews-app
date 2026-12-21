@@ -23,5 +23,6 @@ export const getNodeStates = (id: string, days: number) =>
 export const getMeta = () => api.get<Meta>("/meta").then((r) => r.data)
 export const getMapInfo = () => api.get<MapInfo>("/map").then((r) => r.data)
 export const getDistricts = () => api.get<FeatureCollection>("/map/districts").then((r) => r.data)
-export const getAlerts = (params: { limit?: number; node_id?: string; status?: string; cursor?: string } = {}) =>
-  api.get<AlertPage>("/alerts", { params }).then((r) => r.data)
+export const getAlerts = (
+  params: { limit?: number; node_id?: string; status?: string; include_backfill?: boolean; cursor?: string } = {},
+) => api.get<AlertPage>("/alerts", { params }).then((r) => r.data)

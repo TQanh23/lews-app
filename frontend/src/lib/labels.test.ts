@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { ALERT_VI, BANNERS, HEALTH_VI, NODE_STATUS, SOURCE_LINES, STATUS, STATUS_VI, SUSC, expandKeys } from "./labels"
+import { ALERT_RULE, ALERT_VI, ALERTS_TEXT, ABOUT, BANNERS, HEALTH_VI, NODE_STATUS, SOURCE_LINES, STATUS, STATUS_VI, SUSC, expandKeys } from "./labels"
 
 const SRC = resolve(__dirname, "..")
 const files = (d: string): string[] =>
@@ -40,6 +40,38 @@ describe("texts equal lews_ui/ops.py", () => {
     ...Object.values(STATUS_VI), ...Object.values(NODE_STATUS), ...Object.values(ALERT_VI), ...Object.values(HEALTH_VI), SUSC,
   ]
   it.each(texts)("%s", (t) => expect(ops).toContain(`"${t}"`))
+})
+
+describe("texts equal lews_ui/ops_views/about.py and alerts.py", () => {
+  const joinPy = (p: string) => readFileSync(resolve(SRC, p), "utf8").replace(/"\s*\n\s*f?"/g, "")
+  const aboutPy = joinPy("../lews_ui/ops_views/about.py")
+  const alertsPy = joinPy("../lews_ui/ops_views/alerts.py")
+
+  const aboutTexts = [
+    ...Object.values(ABOUT.headings),
+    ABOUT.what,
+    ...Object.values(ABOUT.diagram).map((s) => s.replace(/\n/g, "\\\\n")),
+    ABOUT.order.map(([t, b]) => (b ? `**${t}**` : t)).join(""),
+    ...Object.values(ABOUT.temp),
+    ABOUT.matrixHeader.replace(/\\/g, "\\\\"),
+    ABOUT.matrixSource.map(([t, c]) => (c ? `\`${t}\`` : t)).join(""),
+    ...ABOUT.ruleHeaders,
+    ...Object.values(ABOUT.ruleLabels),
+    ...ABOUT.paramHeaders,
+    ...Object.values(ABOUT.paramRows),
+    ABOUT.lsa,
+    ...ABOUT.limits,
+  ]
+  it.each(aboutTexts)("about.py contains %s", (t) => expect(aboutPy).toContain(t))
+
+  const ruleJoined = ALERT_RULE("__MIN__", "__CD__")
+    .map(([t, b]) => (b ? `**${t}**` : t))
+    .join("")
+  const alertTexts = [
+    ...ruleJoined.split(/__MIN__|__CD__/),
+    ...Object.values(ALERTS_TEXT),
+  ]
+  it.each(alertTexts)("alerts.py contains %s", (t) => expect(alertsPy).toContain(t))
 })
 
 describe("expandKeys (ops.expand_keys)", () => {

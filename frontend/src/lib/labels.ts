@@ -67,6 +67,108 @@ export const ALERT_VI: Record<string, string> = {
 export const HEALTH_VI: Record<string, string> = { VALID: "tốt", DEGRADED: "suy giảm", FAILED: "hỏng", MISSING: "mất dữ liệu" }
 export const SUSC = "Mức nhạy cảm (LSA v2, mô hình không gian)"
 
+export const CLASS_RULE: Record<string, string> = { High: "10 % điểm cao nhất toàn tỉnh", Medium: "10–20 % điểm cao nhất", Low: "phần còn lại" }
+export const NOT_WARNING = "Đây là mức nhạy cảm tương đối của địa hình, không phải mức cảnh báo và không phải xác suất sạt lở."
+export const OUTSIDE_SHARE = "16,6"
+export const PROVINCE = "Toàn tỉnh"
+export const DISTRICT_NOTE = "Ranh giới huyện cũ theo GAUL 2015, gần đúng; cấp huyện đã bỏ từ 1/7/2025 (Yên Bái nay thuộc tỉnh Lào Cai). Số liệu huyện mô tả bản đồ lsa2_8, không phải xếp hạng rủi ro."
+
+export const ABOUT = {
+  headings: {
+    what: "Hệ thống làm gì",
+    levels: "Năm mức và hai trạng thái đặc biệt",
+    notify: "Quy tắc gửi tin",
+    params: "Tham số luật",
+    sources: "Nguồn dữ liệu",
+    limits: "Giới hạn",
+  },
+  what:
+    "Mỗi nút đo độ ẩm đất ở 20, 40, 60 cm và độ nghiêng, gửi một gói tin mỗi 10 phút qua gateway LoRa. " +
+    "Máy chủ nhận gói, kiểm tra chất lượng (QC) và sức khoẻ cảm biến, chạy hai luật thời gian rồi ghép với " +
+    "lớp nhạy cảm của vị trí nút thành một trong năm mức. Khi mức lên WARNING trở lên, hệ thống gửi tin " +
+    "thử nghiệm cho người vận hành.",
+  diagram: {
+    node: "Nút cảm biến\nSIMULATED_SENSOR",
+    gateway: "Gateway LoRa\npayload v2",
+    qc: "QC + sức khoẻ\ncảm biến",
+    rain: "Mưa 10 phút\nGPM 2017",
+    temporal: "WSR (độ ẩm 60 cm + mưa 72 h)\nW3 (nghiêng)",
+    spatial: "Lớp nhạy cảm\nLSA v2 (lsa2_8)",
+    fusion: "Ghép mức\nma trận 3 × 3",
+    operator: "Tin cho\nngười vận hành",
+    ui: "Giao diện này",
+  },
+  order: [
+    ["Thứ tự quyết định: cảm biến không đủ tin cậy → ", false],
+    ["NODE_DEGRADED", true],
+    [" (không bao giờ kết luận NORMAL); vị trí ngoài bản đồ → ", false],
+    ["SPATIAL_UNKNOWN", true],
+    ["; còn lại theo bảng dưới; nghiêng W3 bật → ít nhất ", false],
+    ["WARNING", true],
+    [".", false],
+  ] as const,
+  temp: { Low: "Low: không luật nào bật", Medium: "Medium: WSR bật", High: "High: nghiêng W3 bật" },
+  matrixHeader: "lớp nhạy cảm \\ luật thời gian",
+  matrixSource: [
+    ["Nguồn: ", false],
+    ["backend/config/warning_config.yaml", true],
+    [" (fusion_rules.matrix), ", false],
+    ["backend/lews/fusion/spatial_temporal/matrix_fusion.py", true],
+    [".", false],
+  ] as const,
+  ruleHeaders: ["quy tắc", "giá trị"] as const,
+  ruleLabels: {
+    minLevel: "Mức tối thiểu để gửi",
+    cooldown: "Không gửi lại ở mức không cao hơn trong",
+    cooldownUnit: "giờ (giờ dữ liệu)",
+    escalateKey: "Lên mức cao hơn",
+    escalateVal: "gửi ngay, bỏ qua thời gian chờ",
+    degraded: "Tin khi cảm biến suy giảm",
+    degradedOn: "bật",
+    degradedOff: "tắt",
+    cap: "Trần tin gửi thật mỗi lần chạy",
+    channelKey: "Kênh",
+    channelVal: "SMS (SMS Gateway for Android) hoặc Zalo Bot; mặc định chỉ ghi nhật ký",
+  },
+  paramHeaders: ["tham số", "giá trị", "nguồn"] as const,
+  paramRows: {
+    kappa: "WSR κ",
+    rMm: "WSR r (mm mưa 72 h)",
+    yamlSource: "backend/config/warning_config.yaml (m14_4)",
+    qc: "Ngưỡng QC",
+    qcVal: "CALIBRATED_THIRD_PARTY_M12_30 (mặc định)",
+    qcSource: "backend/lews/iot/quality/thresholds.py; hiệu chỉnh một phần trên dữ liệu Pukrongta (m12_30 PARTIAL)",
+  },
+  lsa:
+    "Bản đồ nhạy cảm: LSA v2 (lsa2_8) Yên Bái, raster 30 m (HISTORICAL_EVENT); là mức nhạy cảm tương đối " +
+    "của địa hình, không phải xác suất sạt lở.",
+  limits: [
+    "Prototype thử nghiệm: chưa lắp nút thật, chưa kiểm chứng ngoài thực địa; không dùng để ra quyết định an toàn.",
+    "Ngưỡng QC mới hiệu chỉnh một phần trên dữ liệu bên thứ ba; WSR chọn trên chuỗi HYDRUS-1D, không trên sạt lở thật.",
+    "Tin nhắn chỉ gửi người vận hành. Phát tin cho cộng đồng do cơ quan có thẩm quyền thực hiện (QĐ 18/2021/QĐ-TTg).",
+    "Không có mô hình AI trong chuỗi ra mức; luật WSR là luật chính.",
+  ] as const,
+} as const
+
+export function ALERT_RULE(minLevel: string, cooldownH: number | string): readonly [string, boolean][] {
+  return [
+    ["Một tin được tạo khi mức của một nút lên ", false],
+    [minLevel, true],
+    [
+      ` trở lên; không tạo tin mới ở mức không cao hơn trong ${cooldownH} giờ (giờ dữ liệu); lên mức cao hơn thì tạo tin ngay. Gửi thật cần cấu hình kênh (SMS hoặc Zalo) của người vận hành; nếu không, tin chỉ ghi nhật ký (dry-run).`,
+      false,
+    ],
+  ]
+}
+
+export const ALERTS_TEXT = {
+  backfillLabel: "Hiện cả đoạn lịch sử",
+  backfillHelp: "Sự kiện nằm trong đoạn lịch sử phát ngay khi nút bắt đầu: ghi lại, không gửi.",
+  eventUnit: "sự kiện",
+  empty: "Chưa có thông báo.",
+  allPlaceholder: "tất cả",
+} as const
+
 /** ops.expand_keys: the rain and clock lines of current-time runs replace (now) or join (mixed) the replay ones. */
 export function expandKeys(keys: readonly SourceKey[], mode: Mode, replayNow: boolean): SourceKey[] {
   const out: SourceKey[] = []
