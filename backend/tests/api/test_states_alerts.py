@@ -124,6 +124,13 @@ def test_alerts_filters(filled):
     assert keys == list(zip(want_node["run_id"].astype(int), want_node["event_id"]))
     assert all(item["node_id"] == target_node for p in pages for item in p["items"])
 
+    # m17_1 step 7: several nodes, comma-separated (the Thông báo page's multiselect)
+    two = sorted({n for n in non_bf_nodes if n is not None})[:2]
+    want_two = non_bf[[n in two for n in non_bf_nodes]]
+    pages2, keys2 = _walk_alerts(c, node_id=",".join(two), limit=50)
+    assert pages2[0]["total"] == len(want_two)
+    assert keys2 == list(zip(want_two["run_id"].astype(int), want_two["event_id"]))
+
     statuses = sorted(set(all_df["status"]))
     pick = statuses[:2]
     want_st = all_df[all_df["status"].isin(pick)]

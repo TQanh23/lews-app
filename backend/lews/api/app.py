@@ -107,7 +107,8 @@ def create_app(url: str = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         statuses = [s.strip() for s in status.split(",") if s.strip()] if status else None
-        return queries.alerts(store(), node_id=node_id or None, statuses=statuses,
+        node_ids = [s.strip() for s in node_id.split(",") if s.strip()] if node_id else None  # m17_1: Thông báo multiselect
+        return queries.alerts(store(), node_ids=node_ids, statuses=statuses,
                               include_backfill=include_backfill, limit=limit, cur=cur)
 
     @app.get("/api/meta", response_model=schemas.Meta)
