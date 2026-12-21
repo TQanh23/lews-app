@@ -9,6 +9,8 @@
 # ai_score, OUT_OF_DOMAIN, shadow only: nothing in the warning chain reads it).
 # Frontend (image lews-frontend, frontend/Dockerfile): `ops` = operator app (Tổng quan, Theo dõi nút, Thông báo,
 # Giới thiệu), reads the live tables only. The dev app (run control, Mô phỏng, m16_1 research pages) is in lews-system.
+# m17_1: `api` = read-only API of the React operator app (lews.api, image lews-backend, http://127.0.0.1:8000/docs):
+# GET only, read-only database session, no AI shadow scores. Streamlit `ops` (8501) runs beside it until step 11.
 # Real sends: LEWS_NOTIFY_SEND=1 and LEWS_LIVE_CHANNEL=sms|zalo in .env, plus LEWS_LIVE_AUTOSTART_SEND=1 for the
 # autostart runs (dry-run else). The R7 model file (214 MB) is not in git: backend/results/m14_7/models/R7_s17.joblib
 # (copy it from lews-system results/m14_7/models), else /health = 503 and everything else runs.
@@ -65,6 +67,28 @@ services:
     depends_on:
       loader:
         condition: service_completed_successfully
+
+  api:  # m17_1 (lews-system artifacts/decisions/m17_1_fe_be_plan.md section 5): reads the live tables, never writes
+    <<: *backend
+    command: ["python", "-m", "lews.api", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      <<: *app-env
+      LEWS_API_CORS_ORIGINS: ${LEWS_API_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      LEWS_STATIC_DIR: /app/static  # m16_11 30 m PNG, still in frontend/lews_ui/static until m17_1 step 11
+    volumes:
+      - ./frontend/lews_ui/static:/app/static:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      loader:
+        condition: service_completed_successfully
+    restart: unless-stopped
 
   simulator:
     <<: *backend

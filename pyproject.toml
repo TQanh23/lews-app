@@ -59,6 +59,10 @@ ai = [  # m16_14 AI service; scikit-learn/joblib = the versions R7 was saved wit
     "uvicorn==0.55.0",
     "httpx==0.28.1"
 ]
+api = [  # m17_1 read-only API (lews.api) for the React operator app; same pins as the 'ai' extra
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0"
+]
 
 [tool.setuptools.packages.find]  # sys_split2: backend/lews (services) and frontend/lews_ui (operator app)
 where = ["backend", "frontend"]

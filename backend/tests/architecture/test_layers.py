@@ -15,20 +15,22 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "backend" / "lews"
 UI = ROOT / "frontend" / "lews_ui"
-BACKEND = {"iot", "temporal", "fusion", "engine", "notify", "db", "live", "ai", "packs"}
+BACKEND = {"iot", "temporal", "fusion", "engine", "notify", "db", "live", "ai", "packs", "api"}
 
 # layer -> layers it must not import (m16_15 plan section 1; sys_split2: dashboard = packs + ui)
 FORBIDDEN = {
-    "iot": {"temporal", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "temporal": {"iot", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "fusion": {"live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "engine": {"live", "notify", "db", "packs", "ui", "ai"},
-    "notify": {"iot", "temporal", "fusion", "live", "db", "packs", "ui", "ai", "engine"},
-    "db": {"iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # load.py verifies and loads packs
-    "packs": {"iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # repository reads db
-    "live": {"ui", "packs", "db", "ai"},
-    "ai": {"fusion", "notify", "db", "packs", "ui", "engine"},  # m16_14 (service AI)
+    "iot": {"api", "temporal", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
+    "temporal": {"api", "iot", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
+    "fusion": {"api", "live", "notify", "db", "packs", "ui", "ai", "engine"},
+    "engine": {"api", "live", "notify", "db", "packs", "ui", "ai"},
+    "notify": {"api", "iot", "temporal", "fusion", "live", "db", "packs", "ui", "ai", "engine"},
+    "db": {"api", "iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # load.py verifies and loads packs
+    "packs": {"api", "iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # repository reads db
+    "live": {"api", "ui", "packs", "db", "ai"},
+    "ai": {"api", "fusion", "notify", "db", "packs", "ui", "engine"},  # m16_14 (service AI)
     "ui": set(),  # top layer: the operator app may read every layer (its own limits: frontend/tests/ops_check.py)
+    # m17_1: read-only API of the React app; live = only lews.live.store, checked in backend/tests/api/test_readonly.py
+    "api": {"iot", "temporal", "fusion", "engine", "notify", "ai", "ui"},
 }
 
 # (file, imported module) -> reason. Gỡ dần; xem docs/kien_truc.md "Chỗ rối".

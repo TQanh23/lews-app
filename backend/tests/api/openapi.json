@@ -1,0 +1,1334 @@
+{
+  "components": {
+    "schemas": {
+      "Alert": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "detected_wall": {
+            "format": "date-time",
+            "title": "Detected Wall",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "RAISE",
+              "ESCALATE",
+              "DEGRADED"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "prev_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev Level"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "ts_utc": {
+            "format": "date-time",
+            "title": "Ts Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "event_id",
+          "node_id",
+          "ts_utc",
+          "level",
+          "prev_level",
+          "kind",
+          "status",
+          "channel",
+          "text",
+          "detected_wall"
+        ],
+        "title": "Alert",
+        "type": "object"
+      },
+      "AlertPage": {
+        "properties": {
+          "facets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Facets"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "server_now_utc": {
+            "format": "date-time",
+            "title": "Server Now Utc",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "next_cursor",
+          "server_now_utc",
+          "facets"
+        ],
+        "title": "AlertPage",
+        "type": "object"
+      },
+      "Facets": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "statuses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Statuses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes",
+          "statuses"
+        ],
+        "title": "Facets",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Health": {
+        "properties": {
+          "db": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Db"
+          },
+          "status": {
+            "enum": [
+              "OK",
+              "DB_DOWN"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "db",
+          "version"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "HiMap": {
+        "properties": {
+          "bounds": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Bounds",
+            "type": "array"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "zoom_min": {
+            "title": "Zoom Min",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "url",
+          "bounds",
+          "zoom_min"
+        ],
+        "title": "HiMap",
+        "type": "object"
+      },
+      "LastAlert": {
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "ts_utc": {
+            "format": "date-time",
+            "title": "Ts Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "ts_utc"
+        ],
+        "title": "LastAlert",
+        "type": "object"
+      },
+      "LevelInfo": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "color",
+          "level"
+        ],
+        "title": "LevelInfo",
+        "type": "object"
+      },
+      "MapInfo": {
+        "properties": {
+          "base_png": {
+            "title": "Base Png",
+            "type": "string"
+          },
+          "bounds": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Bounds",
+            "type": "array"
+          },
+          "class_colors": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Class Colors",
+            "type": "object"
+          },
+          "downscale_factor": {
+            "title": "Downscale Factor",
+            "type": "integer"
+          },
+          "hi": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HiMap"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bounds",
+          "class_colors",
+          "downscale_factor",
+          "base_png",
+          "hi"
+        ],
+        "title": "MapInfo",
+        "type": "object"
+      },
+      "Meta": {
+        "properties": {
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/LevelInfo"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "matrix": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Matrix",
+            "type": "object"
+          },
+          "notify": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "title": "Notify",
+            "type": "object"
+          },
+          "wsr": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Wsr",
+            "type": "object"
+          }
+        },
+        "required": [
+          "levels",
+          "matrix",
+          "wsr",
+          "notify"
+        ],
+        "title": "Meta",
+        "type": "object"
+      },
+      "Node": {
+        "properties": {
+          "last_alert": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastAlert"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "replay",
+              "now"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "packets": {
+            "title": "Packets",
+            "type": "integer"
+          },
+          "qc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qc"
+          },
+          "rain_provenance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rain Provenance"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "run_status": {
+            "enum": [
+              "REQUESTED",
+              "RUNNING",
+              "FINISHED",
+              "STOPPED",
+              "FAILED"
+            ],
+            "title": "Run Status",
+            "type": "string"
+          },
+          "silent_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent Min"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Site"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spatial_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spatial Class"
+          },
+          "speed_h_per_s": {
+            "title": "Speed H Per S",
+            "type": "number"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "node_id",
+          "run_id",
+          "run_status",
+          "spatial_class",
+          "rain_provenance",
+          "qc",
+          "mode",
+          "speed_h_per_s",
+          "state",
+          "packets",
+          "lost",
+          "silent_min",
+          "last_alert",
+          "site"
+        ],
+        "title": "Node",
+        "type": "object"
+      },
+      "NodeState": {
+        "properties": {
+          "health_60": {
+            "title": "Health 60",
+            "type": "string"
+          },
+          "health_ok": {
+            "title": "Health Ok",
+            "type": "boolean"
+          },
+          "health_tilt": {
+            "title": "Health Tilt",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "NORMAL",
+              "ADVISORY",
+              "WATCH",
+              "WARNING",
+              "DANGER",
+              "NODE_DEGRADED",
+              "SPATIAL_UNKNOWN"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "rain_72h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rain 72H"
+          },
+          "ts_utc": {
+            "format": "date-time",
+            "title": "Ts Utc",
+            "type": "string"
+          },
+          "value_60": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value 60"
+          },
+          "value_tilt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Tilt"
+          },
+          "w3_alarm": {
+            "title": "W3 Alarm",
+            "type": "boolean"
+          },
+          "wsr_alarm": {
+            "title": "Wsr Alarm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ts_utc",
+          "level",
+          "value_60",
+          "rain_72h",
+          "value_tilt",
+          "wsr_alarm",
+          "w3_alarm",
+          "health_ok",
+          "health_60",
+          "health_tilt"
+        ],
+        "title": "NodeState",
+        "type": "object"
+      },
+      "NowRun": {
+        "properties": {
+          "data_until_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Until Utc"
+          },
+          "lag_h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lag H"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "waiting_rain": {
+            "title": "Waiting Rain",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "node_id",
+          "data_until_utc",
+          "lag_h",
+          "waiting_rain"
+        ],
+        "title": "NowRun",
+        "type": "object"
+      },
+      "Service": {
+        "properties": {
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age S"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "service": {
+            "enum": [
+              "simulator",
+              "worker"
+            ],
+            "title": "Service",
+            "type": "string"
+          },
+          "updated_wall": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated Wall"
+          }
+        },
+        "required": [
+          "service",
+          "updated_wall",
+          "age_s",
+          "ok"
+        ],
+        "title": "Service",
+        "type": "object"
+      },
+      "Site": {
+        "properties": {
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "Site",
+        "type": "object"
+      },
+      "States": {
+        "description": "Columns of live_state for the node chart (one list per column, same length), newest run of the node.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "level": {
+            "items": {
+              "enum": [
+                "NORMAL",
+                "ADVISORY",
+                "WATCH",
+                "WARNING",
+                "DANGER",
+                "NODE_DEGRADED",
+                "SPATIAL_UNKNOWN"
+              ],
+              "type": "string"
+            },
+            "title": "Level",
+            "type": "array"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "rain_10min": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Rain 10Min",
+            "type": "array"
+          },
+          "rain_72h": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Rain 72H",
+            "type": "array"
+          },
+          "rain_provenance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rain Provenance"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "ts_utc": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Ts Utc",
+            "type": "array"
+          },
+          "value_60": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Value 60",
+            "type": "array"
+          },
+          "value_tilt": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Value Tilt",
+            "type": "array"
+          },
+          "wsr_alarm": {
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Wsr Alarm",
+            "type": "array"
+          }
+        },
+        "required": [
+          "node_id",
+          "run_id",
+          "rain_provenance",
+          "days",
+          "ts_utc",
+          "value_60",
+          "rain_10min",
+          "rain_72h",
+          "value_tilt",
+          "wsr_alarm",
+          "level"
+        ],
+        "title": "States",
+        "type": "object"
+      },
+      "Status": {
+        "properties": {
+          "db": {
+            "title": "Db",
+            "type": "string"
+          },
+          "last_packet_age_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Packet Age S"
+          },
+          "mode": {
+            "enum": [
+              "replay",
+              "now",
+              "mixed"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "now_runs": {
+            "items": {
+              "$ref": "#/components/schemas/NowRun"
+            },
+            "title": "Now Runs",
+            "type": "array"
+          },
+          "replay_data_until_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Data Until Utc"
+          },
+          "replay_now": {
+            "title": "Replay Now",
+            "type": "boolean"
+          },
+          "server_now_utc": {
+            "format": "date-time",
+            "title": "Server Now Utc",
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/Service"
+            },
+            "title": "Services",
+            "type": "array"
+          },
+          "speeds_h_per_s": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Speeds H Per S",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "LIVE",
+              "PAUSED",
+              "DOWN"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "server_now_utc",
+          "db",
+          "mode",
+          "replay_now",
+          "services",
+          "last_packet_age_s",
+          "replay_data_until_utc",
+          "speeds_h_per_s",
+          "now_runs"
+        ],
+        "title": "Status",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Prototype thử nghiệm trên dữ liệu mô phỏng. Chỉ đọc các bảng live_*; mức và tin nhắn là thông báo thử nghiệm cho người vận hành, không phải cảnh báo chính thức.",
+    "title": "LEWS API chỉ đọc (m17_1)",
+    "version": "m17_1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/alerts": {
+      "get": {
+        "operationId": "alerts_api_alerts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "node_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Node Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_backfill",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Backfill",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Alerts"
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/map": {
+      "get": {
+        "operationId": "map_info_api_map_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Map Info"
+      }
+    },
+    "/api/map/30m.png": {
+      "get": {
+        "operationId": "map_30m_png_api_map_30m_png_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Map 30M Png"
+      }
+    },
+    "/api/map/base.png": {
+      "get": {
+        "operationId": "map_base_png_api_map_base_png_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Map Base Png"
+      }
+    },
+    "/api/map/districts": {
+      "get": {
+        "operationId": "map_districts_api_map_districts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Map Districts"
+      }
+    },
+    "/api/meta": {
+      "get": {
+        "operationId": "meta_api_meta_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Meta"
+      }
+    },
+    "/api/nodes": {
+      "get": {
+        "operationId": "nodes_api_nodes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Node"
+                  },
+                  "title": "Response Nodes Api Nodes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Nodes"
+      }
+    },
+    "/api/nodes/{node_id}/states": {
+      "get": {
+        "operationId": "node_states_api_nodes__node_id__states_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/States"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Node States"
+      }
+    },
+    "/api/status": {
+      "get": {
+        "operationId": "status_api_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status"
+      }
+    }
+  }
+}

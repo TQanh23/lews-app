@@ -1,6 +1,7 @@
 # Allow-list (m16_4, sys_split2): .git/, .venv/, backend/results/ and everything else stay out of the images.
 *
 !pyproject.toml
+!requirements-lock.txt
 !CLAUDE.md
 !backend/lews/
 !backend/config/
