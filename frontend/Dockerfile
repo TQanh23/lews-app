@@ -5,10 +5,9 @@ FROM python:3.12.16-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 
-COPY pyproject.toml ./
-RUN pip install pandas==3.0.2 numpy==2.4.4 pyarrow==25.0.1 PyYAML==6.0.3 \
- && python -c "import tomllib; e = tomllib.load(open('pyproject.toml', 'rb'))['project']['optional-dependencies']; print('\n'.join(e['dashboard'] + e['db']))" > /tmp/extras.txt \
- && pip install -r /tmp/extras.txt
+COPY pyproject.toml requirements-lock.txt ./
+RUN python -c "import tomllib; e = tomllib.load(open('pyproject.toml', 'rb'))['project']['optional-dependencies']; print('\n'.join(e['dashboard'] + e['db']))" > /tmp/extras.txt \
+ && pip install -c requirements-lock.txt pandas numpy pyarrow PyYAML -r /tmp/extras.txt  # m17_1: versions of the lock
 
 COPY backend/ /app/backend/
 COPY frontend/ /app/frontend/
