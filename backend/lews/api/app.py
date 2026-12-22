@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.pool import NullPool
 
 from lews.api import queries, schemas, views
 from lews.live.store import Store, live_url
@@ -38,8 +39,9 @@ def read_only_engine(url: str):
         if not path.exists():  # mode=ro never creates the file; say so instead of a bare "unable to open"
             raise FileNotFoundError(f"live database not found: {path}")
         uri = path.as_uri() + "?mode=ro"
-        return create_engine("sqlite://", creator=lambda: sqlite3.connect(uri, uri=True, timeout=30,
-                                                                          check_same_thread=False))
+        # "sqlite://" reads as an in-memory database, whose default pool closes connections other threads still use
+        return create_engine("sqlite://", poolclass=NullPool,
+                             creator=lambda: sqlite3.connect(uri, uri=True, timeout=30, check_same_thread=False))
     opts = f"-c TimeZone=UTC -c default_transaction_read_only=on -c statement_timeout={STATEMENT_TIMEOUT_MS}"
     return create_engine(url, connect_args={"options": opts}, pool_pre_ping=True)
 

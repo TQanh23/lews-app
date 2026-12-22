@@ -5,6 +5,8 @@ lews.api calls no Store write method, imports only lews.live.store from lews.liv
 route is GET."""
 import ast
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -21,6 +23,20 @@ def test_sqlite_engine_refuses_write(filled):
     eng = create_app(filled[0]).state.api["store"].engine
     with pytest.raises(DBAPIError, match="readonly"), eng.begin() as c:
         c.execute(text("INSERT INTO live_service (service, updated_wall) VALUES ('m17_1_probe', '2026-12-21')"))
+
+
+def test_sqlite_connections_survive_other_threads(empty):
+    """Each request runs in its own thread: a pool that closes another thread's connection crashes the process."""
+    eng, n = read_only_engine(empty[0]), 8
+    ready = threading.Barrier(n, timeout=30)
+
+    def use():
+        with eng.connect() as c:
+            ready.wait()  # all n connections are open now
+            return c.execute(text("SELECT count(*) FROM live_run")).scalar()
+
+    with ThreadPoolExecutor(n) as ex:
+        assert [f.result() for f in [ex.submit(use) for _ in range(n)]] == [0] * n
 
 
 @pytest.mark.pg
