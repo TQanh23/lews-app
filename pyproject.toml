@@ -47,7 +47,7 @@ dashboard = [  # m16_2 test dashboard; pinned (released >= 2 weeks before 2026-1
     "playwright==1.64.1"
 ]
 db = [  # m16_4 PostgreSQL store; pinned (released >= 2 weeks before 2026-11-23)
-    "psycopg[binary]==3.3.8",
+    "psycopg[binary]==3.3.10",
     "SQLAlchemy==2.1.8"
 ]
 ai = [  # m16_14 AI service; scikit-learn/joblib = the versions R7 was saved with (m14_7 manifest), the rest pinned
