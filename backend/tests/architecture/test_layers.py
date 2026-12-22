@@ -15,28 +15,31 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "backend" / "lews"
 UI = ROOT / "frontend" / "lews_ui"
-BACKEND = {"iot", "temporal", "fusion", "engine", "notify", "db", "live", "ai", "packs", "api"}
+BACKEND = {"iot", "temporal", "fusion", "engine", "notify", "db", "live", "ai", "packs", "api", "lab"}
 
 # layer -> layers it must not import (m16_15 plan section 1; sys_split2: dashboard = packs + ui)
 FORBIDDEN = {
-    "iot": {"api", "temporal", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "temporal": {"api", "iot", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "fusion": {"api", "live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "engine": {"api", "live", "notify", "db", "packs", "ui", "ai"},
-    "notify": {"api", "iot", "temporal", "fusion", "live", "db", "packs", "ui", "ai", "engine"},
-    "db": {"api", "iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # load.py verifies and loads packs
-    "packs": {"api", "iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # repository reads db
-    "live": {"api", "ui", "packs", "db", "ai"},
-    "ai": {"api", "fusion", "notify", "db", "packs", "ui", "engine"},  # m16_14 (service AI)
-    "ui": set(),  # top layer: the operator app may read every layer (its own limits: frontend/tests/ops_check.py)
+    "iot": {"lab", "api", "temporal", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
+    "temporal": {"lab", "api", "iot", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
+    "fusion": {"lab", "api", "live", "notify", "db", "packs", "ui", "ai", "engine"},
+    "engine": {"lab", "api", "live", "notify", "db", "packs", "ui", "ai"},
+    "notify": {"lab", "api", "iot", "temporal", "fusion", "live", "db", "packs", "ui", "ai", "engine"},
+    "db": {"lab", "api", "iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # load.py verifies and loads packs
+    "packs": {"lab", "api", "iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # repository reads db
+    "live": {"lab", "api", "ui", "packs", "db", "ai"},
+    "ai": {"lab", "api", "fusion", "notify", "db", "packs", "ui", "engine"},  # m16_14 (service AI)
+    "ui": {"lab"},  # top layer: reads every layer but lab (its own limits: frontend/tests/ops_check.py)
     # m17_1: read-only API of the React app; live = only lews.live.store, checked in backend/tests/api/test_readonly.py
-    "api": {"iot", "temporal", "fusion", "engine", "notify", "ai", "ui"},
+    "api": {"lab", "iot", "temporal", "fusion", "engine", "notify", "ai", "ui"},
+    # m17_2: the real lab node, apart from the simulated chain in both directions (only store -> db.migrate, KNOWN)
+    "lab": {"iot", "temporal", "fusion", "engine", "notify", "db", "live", "ai", "packs", "api", "ui"},
 }
 
 # (file, imported module) -> reason. Gỡ dần; xem docs/kien_truc.md "Chỗ rối".
 KNOWN = {
     ("backend/lews/notify/__main__.py", "lews.packs.data"): "lệnh replay đọc pack m16_1 (giữ)",
     ("backend/lews/live/store.py", "lews.db.migrate"): "store áp migration 005 khi dùng PostgreSQL",
+    ("backend/lews/lab/store.py", "lews.db.migrate"): "store áp migration 008 khi dùng PostgreSQL",
 }
 
 

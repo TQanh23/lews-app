@@ -1,6 +1,6 @@
 # Kiến trúc lews-app
 
-Bản đồ module của sản phẩm sau khi tách (sys_split2, 18/12/2026, từ `lews-system` tag `pre-split-2026-12-17` = `516eb48`). Luật phân tầng ở dưới được kiểm bằng `backend/tests/architecture/` mỗi lần chạy pytest. Prototype thử nghiệm trên dữ liệu mô phỏng, chưa kiểm chứng ngoài thực địa.
+Bản đồ module của sản phẩm sau khi tách (sys_split2, 18/12/2026, từ `lews-system` tag `pre-split-2026-12-17` = `516eb48`). Luật phân tầng ở dưới được kiểm bằng `backend/tests/architecture/` mỗi lần chạy pytest. Prototype thử nghiệm: chuỗi cảnh báo chạy trên dữ liệu mô phỏng, nút thật mới có một nút trong máng thí nghiệm (`lab`), chưa kiểm chứng ngoài thực địa.
 
 Hai repo:
 
@@ -15,9 +15,9 @@ FE/BE ở đây là tách thư mục và image Docker, không phải tách qua A
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `backend/lews/` | `iot`, `temporal`, `fusion`, `engine`, `live`, `notify`, `ai`, `db`, `packs`, `api` |
-| `backend/config/` | `simulator_v1.yaml`, `warning_config.yaml`, `sensor_contract_v2.yaml`, `iot_node_registry.yaml`, `notify_config.yaml`, … |
-| `backend/db/migrations/` | `001`–`006`, khoá SHA256 (không sửa file đã áp, thêm migration mới) |
+| `backend/lews/` | `iot`, `temporal`, `fusion`, `engine`, `live`, `notify`, `ai`, `db`, `packs`, `api`, `lab` |
+| `backend/config/` | `simulator_v1.yaml`, `warning_config.yaml`, `sensor_contract_v2.yaml`, `iot_node_registry.yaml`, `notify_config.yaml`, `lab_node.yaml`, … |
+| `backend/db/migrations/` | `001`–`008`, khoá SHA256 (không sửa file đã áp, thêm migration mới) |
 | `backend/packs/` | gói đầu vào, bằng byte với lews-system: `m16_1/`, `m16_11/`, `lsa2_8/` (2 raster + manifest), `m14_7/` (manifest model, `selected.json`), `gpm_imerg_csv/` |
 | `backend/results/` | output lúc chạy (SQLite live, log gửi tin, mưa Open-Meteo, model R7), bị gitignore |
 | `backend/tests/` | test backend; `frontend/tests/` | test app vận hành |
@@ -30,7 +30,7 @@ Mã backend không phụ thuộc thư mục làm việc (mọi đường dẫn n
 | Tầng | Gói | Không được import |
 |---|---|---|
 | Lõi xử lý (hàm thuần, không mở CSDL hay mạng) | `iot`, `temporal`, `fusion`, `engine` | `live`, `notify`, `db`, `packs`, `ai`, `lews_ui`; `iot`/`temporal` không import `fusion`; `temporal` không import `iot` |
-| Dịch vụ nền | `live` (simulator, worker), `notify`, `ai`, `api` (m17_1) | `live` không import `packs`, `ai`, `db` (trừ `store` → `db.migrate`); `notify` không import lõi, `live`, `db`, `packs` (trừ CLI replay); `ai` không import `fusion`, `notify`, `db`, `packs`; `api` không import lõi, `notify`, `ai`, `lews_ui`, và trong `live` chỉ dùng `live.store`. Không tầng backend nào import `api` |
+| Dịch vụ nền | `live` (simulator, worker), `notify`, `ai`, `api` (m17_1), `lab` (m17_2) | `live` không import `packs`, `ai`, `db` (trừ `store` → `db.migrate`); `notify` không import lõi, `live`, `db`, `packs` (trừ CLI replay); `ai` không import `fusion`, `notify`, `db`, `packs`; `api` không import lõi, `notify`, `ai`, `lews_ui`, và trong `live` chỉ dùng `live.store`. Không tầng backend nào import `api`. `lab` chỉ import `db.migrate`, và không gói nào import `lab` |
 | Dữ liệu | `db` (+ migration), `packs` (đọc gói, kiểm SHA256; parquet hoặc PostgreSQL) | lõi, dịch vụ nền, `lews_ui`; `db` và `packs` dùng lẫn nhau (loader nạp gói, repository đọc CSDL) |
 | Giao diện | `lews_ui` (frontend) | không giới hạn theo tầng; tự giới hạn ở `frontend/tests/ops_check.py` (không import lõi, `live.core/worker/simulator`, không gọi hàm ghi của `Store`) |
 
@@ -51,6 +51,7 @@ Ngoại lệ đang có nằm trong `KNOWN` của `backend/tests/architecture/tes
 | `notify` (m16_10) | RAISE, ESCALATE, cooldown; tin Zalo, SMS ≤ 160 ký tự; DryRun, Zalo Bot, SMS Gateway; log không gửi lại | mức → sự kiện → tin | worker | `tests/notify` | 6 |
 | `ai` (m16_14) | R7 (m14_7) thành service FastAPI; `shadow` chấm nút trực tiếp, ghi `ai_score` (OUT_OF_DOMAIN, chỉ chạy song song) | đặc trưng giờ → p, alarm | ai, ai_shadow | `tests/ai` (RF thay thế) | 5, 6 |
 | `api` (m17_1) | API chỉ đọc cho app React: `/api/health`, `/api/status`, `/api/nodes` (`views.py` giữ nguyên ngữ nghĩa của `lews_ui/ops.py`); kết nối CSDL chỉ đọc, chỉ GET, không đọc `ai_score` | `live_*` → JSON | api (8000) | `tests/api`, `frontend/tests/test_g1_api_parity.py` | 6 |
+| `lab` (m17_2) | Nút cảm biến thật trong máng của Hoàng Khắc Anh Nhật (PHYSICAL_SENSOR_LAB): nhận gói như `server.js`, chia phiên theo lần bật nguồn, luật hiển thị nghiêng ≥ 0,3° trong 20 s; `bridge` đọc từ `server.js`, `replay` phát lại CSV. Không QC m12_1, không mức, không gửi tin; độ ẩm tương đối | JSON gói tin → `lab_session`, `lab_packet` → JSON | lab (8700), lab_bridge; mặc định tắt | `tests/lab` | 3, 6 |
 | `db` (m16_4) | Migration có khoá SHA256, nạp gói m16_1 vào 15 bảng, ERD | gói → PostgreSQL | loader | `tests/db` (cần `LEWS_DB_URL`) | 3, 6 |
 | `packs` | Đọc gói m16_1, m16_11 có kiểm SHA256; parquet hoặc PostgreSQL | file gói → DataFrame | loader, app vận hành | `tests/packs`, `tests/db/test_parity.py` | 6 |
 | `lews_ui` (frontend) | Tổng quan, Theo dõi nút, Thông báo, Giới thiệu; chỉ đọc `live_*` và gói tĩnh | `live_*` → trang | ops (8501) | `frontend/tests` | 6 |
