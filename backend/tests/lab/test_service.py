@@ -1,6 +1,7 @@
 """m17_2: the lab service, its store (SQLite) and the bridge / replay clients over real HTTP. Made-up packets only."""
 import contextlib
 import json
+import os
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -111,6 +112,23 @@ def test_boot_count_keeps_a_late_out_of_order_packet(client):
         assert post(client, {**p, **b})[0] == 201
     assert post(client, {**at(packet(seq=5, end=120_000), delay_s=2), "bootCount": 8})[0] == 201
     assert [(s["boot_count"], s["n_packets"]) for s in client.get("/lab-api/sessions").json()] == [(8, 1), (7, 2)]
+
+
+@pytest.mark.pg
+def test_same_answers_on_postgresql():
+    url, src = os.environ["LEWS_DB_URL"], "replay:00000000:2026-12-22T00:00:00Z"
+    client, head = TestClient(create_app(url)), {"X-LEWS-Source": src}
+    try:
+        for p in series([0, 0, 0.5]):
+            assert post(client, at(p), headers=head)[0] == 201
+        assert post(client, at(packet()), headers=head) == (200, {"status": "duplicate"})
+        mine = [s for s in client.get("/lab-api/sessions").json() if s["source"] == src]
+        assert [(s["n_packets"], s["first_ts_utc"]) for s in mine] == [(3, "2026-12-21T08:01:20.300Z")]
+        s = client.get(f"/lab-api/sessions/{mine[0]['session_id']}").json()
+        assert (s["state"], [e["packet_seq"] for e in s["episodes"]]) == ("MOVING", [3])
+    finally:
+        with create_engine(url).begin() as c:
+            c.execute(text("DELETE FROM lab_session WHERE source = :s"), {"s": src})
 
 
 # ------------------------------------------------------------------ clients over HTTP
