@@ -32,7 +32,7 @@ jobs:
         run: |
           sha=$(python3 -c "import json; m=json.load(open('backend/packs/m14_7/m14_7_model_manifest.json')); print([f['sha256'] for f in m['models']['R7']['files'] if f['path'].endswith('R7_s17.joblib')][0])")
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v5.1.0
+      - uses: actions/cache@v6.1.0
         id: cache
         with:
           path: backend/results/m14_7/models/R7_s17.joblib
