@@ -10,7 +10,7 @@ import pandas as pd
 from sqlalchemy import select
 
 from lews.live.store import LIVE_ALERT, Store, now, utc
-from lews.packs import data
+from lews.packs.repository import ParquetRepository
 
 FRESH_S = 10  # a service whose heartbeat is older is shown as stopped (ops.FRESH_S)
 LIVE_S = 10  # a packet received less than this ago = data still arriving (ops.LIVE_S)
@@ -95,9 +95,10 @@ def last_alert(st: Store, run_id: int):
 
 @lru_cache(maxsize=1)
 def site_points() -> dict:
-    """{spatial class: (lat, lon)}: the m16_1 MCC_S1 site of that class (static pack, read once)."""
+    """{spatial class: (lat, lon)}: the m16_1 MCC_S1 site of that class. Always the static pack: data.sites would read
+    table `site` when LEWS_DB_URL is set, and /api/nodes would answer 503 on a database without the pack tables."""
     return {f["properties"]["spatial_class"]: (f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0])
-            for f in data.sites(SITE_SCENARIO)}
+            for f in ParquetRepository().sites(SITE_SCENARIO)}
 
 
 STATE_KEYS = ("ts_utc", "level", "value_60", "rain_72h", "value_tilt", "wsr_alarm", "w3_alarm", "health_ok",

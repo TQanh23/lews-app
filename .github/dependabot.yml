@@ -1,0 +1,27 @@
+# m17_1 step 9 (plan section 9b). numpy/pandas/scipy/pyarrow are pinned for the bit-exact golden test (sys_split2 D1);
+# scikit-learn/joblib are the versions R7 was saved with. Raising any of them is its own PR with golden-windows.yml,
+# the local G1 golden run and a deviation note in lews-system.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: numpy
+      - dependency-name: pandas
+      - dependency-name: scipy
+      - dependency-name: pyarrow
+      - dependency-name: scikit-learn
+      - dependency-name: joblib
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

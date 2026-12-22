@@ -44,7 +44,7 @@ def read_only_engine(url: str):
     return create_engine(url, connect_args={"options": opts}, pool_pre_ping=True)
 
 
-def create_app(url: str = None) -> FastAPI:
+def create_app(url: str | None = None) -> FastAPI:
     """url: database URL (default live_url()). A missing or unreachable database leaves the app up: every endpoint
     then answers 503 DB_DOWN, so the page can show the outage instead of failing."""
     app = FastAPI(title="LEWS API chỉ đọc (m17_1)", version=VERSION,
@@ -100,14 +100,16 @@ def create_app(url: str = None) -> FastAPI:
         return out
 
     @app.get("/api/alerts", response_model=schemas.AlertPage)
-    def alerts(node_id: str | None = None, status: str | None = None, include_backfill: bool = False,
+    def alerts(node_id: str | None = None, run_id: int | None = None, status: str | None = None, include_backfill: bool = False,
                limit: int = Query(50, ge=1, le=200), cursor: str | None = None):
+        # run_id: the node page shows its newest run only; older replay loops of the node would fill the page of 200
         try:
             cur = queries.decode_cursor(cursor) if cursor else None
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         statuses = [s.strip() for s in status.split(",") if s.strip()] if status else None
-        return queries.alerts(store(), node_id=node_id or None, statuses=statuses,
+        node_ids = [s.strip() for s in node_id.split(",") if s.strip()] if node_id else None  # m17_1: Thông báo multiselect
+        return queries.alerts(store(), node_ids=node_ids, run_id=run_id, statuses=statuses,
                               include_backfill=include_backfill, limit=limit, cur=cur)
 
     @app.get("/api/meta", response_model=schemas.Meta)

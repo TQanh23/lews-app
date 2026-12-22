@@ -10,7 +10,9 @@
 # Frontend (image lews-frontend, frontend/Dockerfile): `ops` = operator app (Tổng quan, Theo dõi nút, Thông báo,
 # Giới thiệu), reads the live tables only. The dev app (run control, Mô phỏng, m16_1 research pages) is in lews-system.
 # m17_1: `api` = read-only API of the React operator app (lews.api, image lews-backend, http://127.0.0.1:8000/docs):
-# GET only, read-only database session, no AI shadow scores. Streamlit `ops` (8501) runs beside it until step 11.
+# GET only, read-only database session, no AI shadow scores. `web` = the React operator app (image lews-web,
+# frontend/Dockerfile.web: nginx serving the build, /api proxied to `api`), http://127.0.0.1:8088 (8080 was taken by
+# a local Apache on the dev machine). Streamlit `ops` (8501) runs beside it until step 11.
 # Real sends: LEWS_NOTIFY_SEND=1 and LEWS_LIVE_CHANNEL=sms|zalo in .env, plus LEWS_LIVE_AUTOSTART_SEND=1 for the
 # autostart runs (dry-run else). The R7 model file (214 MB) is not in git: backend/results/m14_7/models/R7_s17.joblib
 # (copy it from lews-system results/m14_7/models), else /health = 503 and everything else runs.
@@ -44,6 +46,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+    # m17_1: a Docker Desktop hiccup on a low-memory host stops containers with exit 255; come back instead of
+    # leaving api/worker/simulator in a 503 / crash loop
+    restart: unless-stopped
 
   loader:
     <<: *backend
@@ -67,6 +72,7 @@ services:
     depends_on:
       loader:
         condition: service_completed_successfully
+    restart: unless-stopped
 
   api:  # m17_1 (lews-system artifacts/decisions/m17_1_fe_be_plan.md section 5): reads the live tables, never writes
     <<: *backend
@@ -108,6 +114,23 @@ services:
     command: ["python", "-m", "lews.live", "rainfeed", "--source", "openmeteo", "--every", "900"]
     volumes:
       - ./backend/results/m16_16:/app/backend/results/m16_16
+    restart: unless-stopped
+
+  web:  # m17_1 step 8: React operator app; nginx proxies /api to `api`, so the browser sees one origin
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.web
+    image: lews-web:m17_1
+    ports:
+      - "127.0.0.1:8088:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      api:  # nginx resolves `api` when it starts
+        condition: service_healthy
     restart: unless-stopped
 
   worker:

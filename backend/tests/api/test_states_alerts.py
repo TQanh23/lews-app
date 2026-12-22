@@ -3,7 +3,6 @@ import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
-
 from lews.api.app import create_app
 
 STATE_COLS = ["ts_utc", "value_60", "rain_10min", "rain_72h", "value_tilt", "wsr_alarm", "level"]
@@ -124,6 +123,13 @@ def test_alerts_filters(filled):
     assert keys == list(zip(want_node["run_id"].astype(int), want_node["event_id"]))
     assert all(item["node_id"] == target_node for p in pages for item in p["items"])
 
+    # m17_1 step 7: several nodes, comma-separated (the Thông báo page's multiselect)
+    two = sorted({n for n in non_bf_nodes if n is not None})[:2]
+    want_two = non_bf[[n in two for n in non_bf_nodes]]
+    pages2, keys2 = _walk_alerts(c, node_id=",".join(two), limit=50)
+    assert pages2[0]["total"] == len(want_two)
+    assert keys2 == list(zip(want_two["run_id"].astype(int), want_two["event_id"]))
+
     statuses = sorted(set(all_df["status"]))
     pick = statuses[:2]
     want_st = all_df[all_df["status"].isin(pick)]
@@ -158,3 +164,16 @@ def test_states_and_alerts_empty_and_mixed(empty, mixed):
 def test_missing_database_is_503(tmp_path, path):
     r = client(f"sqlite:///{(tmp_path / 'none.sqlite').as_posix()}").get(path)
     assert r.status_code == 503 and r.json()["detail"]["status"] == "DB_DOWN"
+
+
+def test_alerts_of_one_run(filled):
+    """run_id: exactly the messages of that run, as Store.alerts (the "Thông báo của nút" table of the node page)."""
+    url, st = filled
+    c = TestClient(create_app(url))
+    for run in st.runs():
+        rid = int(run["run_id"])
+        al = st.alerts(rid)
+        want = set(al[al["status"] != "BACKFILL"]["event_id"])
+        body = c.get("/api/alerts", params={"run_id": rid, "limit": 200}).json()
+        assert {a["event_id"] for a in body["items"]} == want and body["total"] == len(want)
+        assert all(a["run_id"] == rid for a in body["items"])

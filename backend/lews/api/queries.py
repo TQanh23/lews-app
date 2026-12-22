@@ -37,7 +37,7 @@ def decode_cursor(cursor: str) -> tuple[datetime, int, str]:
         raise ValueError("invalid cursor")
     ts_s, run_id, event_id = items
     if not isinstance(ts_s, str) or isinstance(run_id, bool) or not isinstance(run_id, int) or not isinstance(event_id, str):
-        raise ValueError("invalid cursor")
+        raise ValueError("invalid cursor")  # noqa: TRY004  app.py maps ValueError to 422
     try:
         t = utc(ts_s)
     except Exception as e:
@@ -64,7 +64,7 @@ def states(st: Store, node_id: str, days: int = 7) -> dict | None:
     return out
 
 
-def alerts(st: Store, node_id: str | None = None, statuses: list[str] | None = None,
+def alerts(st: Store, node_ids: list[str] | None = None, run_id: int | None = None, statuses: list[str] | None = None,
            include_backfill: bool = False, limit: int = 50,
            cur: tuple[datetime, int, str] | None = None) -> dict:
     """Paged alert feed joined with live_run, ordered as Store.all_alerts (ts_utc DESC, run_id DESC, event_id ASC)."""
@@ -72,8 +72,10 @@ def alerts(st: Store, node_id: str | None = None, statuses: list[str] | None = N
     src = a.outerjoin(r, a.c.run_id == r.c.run_id)
     base = [] if include_backfill else [a.c.status != "BACKFILL"]
     filt = list(base)
-    if node_id:
-        filt.append(r.c.node_id == node_id)
+    if node_ids:
+        filt.append(r.c.node_id.in_(node_ids))
+    if run_id is not None:
+        filt.append(a.c.run_id == run_id)
     if statuses:
         filt.append(a.c.status.in_(statuses))
 

@@ -2,7 +2,6 @@
 missing live database, with the schema of lews.api.schemas (plan section 5)."""
 import pytest
 from fastapi.testclient import TestClient
-
 from lews.api import views
 from lews.api.app import create_app
 from lews.live import core
@@ -42,6 +41,14 @@ def test_nodes_filled(filled):
         assert n["state"]["ts_utc"].replace("Z", "+00:00") == last["ts_utc"].isoformat()
 
 
+def test_nodes_do_not_need_the_pack_tables(filled, monkeypatch):
+    """Dot positions come from the static pack, also when LEWS_DB_URL is set but its database has no pack tables."""
+    monkeypatch.setenv("LEWS_DB_URL", "postgresql+psycopg://x:x@127.0.0.1:1/none")
+    views.site_points.cache_clear()
+    r = client(filled[0]).get("/api/nodes")
+    assert r.status_code == 200 and all(n["site"] for n in r.json())
+
+
 def test_status_filled(filled):
     s = client(filled[0]).get("/api/status").json()
     assert s["state"] in ("LIVE", "PAUSED", "DOWN") and s["db"] == "sqlite"
@@ -50,7 +57,7 @@ def test_status_filled(filled):
 
 
 def test_status_mixed(mixed):
-    url, st = mixed
+    url, _ = mixed
     s = client(url).get("/api/status").json()
     assert s["mode"] == "now"  # the replay run has finished: only the two current-time runs are active
     feeds = {core.PRESETS[p]["params"].get("rain_feed") for p in ("NOW_OPENMETEO", "NOW_REPLAY2017")}

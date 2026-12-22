@@ -1,0 +1,34 @@
+# m17_1 step 9 (plan section 9b, D1): the m13_1 golden simulator test bit for bit (LEWS_GOLDEN_EXACT=1) on Windows,
+# where the fixtures were made. Runs only when the simulator, its fixtures, its config or the locked versions change.
+name: golden-windows
+
+on:
+  pull_request:
+    paths:
+      - backend/lews/iot/**
+      - backend/tests/iot/**
+      - backend/tests/fixtures/m13_1_golden/**
+      - backend/config/simulator_v1.yaml
+      - requirements-lock.txt
+      - pyproject.toml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  golden:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      LEWS_GOLDEN_EXACT: "1"
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12.7"  # the venv that made the fixtures
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - run: pip install -r requirements-lock.txt
+      - run: pip install -e . --no-deps
+      - run: python -m pytest -q -p no:cacheprovider backend/tests/iot
