@@ -2,7 +2,7 @@
 
 Source code of the LEWS prototype built for the graduation thesis (ĐATN): `backend/` holds the services (node simulator, IoT ingestion + QC + health, WSR detector, spatio-temporal fusion, live loop, test notifications, AI shadow service, PostgreSQL), `frontend/` the operator app (Streamlit).
 
-> **Scope:** experimental prototype on simulated sensor data. It has **not** been field-validated and must not be used as an operational or life-safety warning system. There is no lab hardware. Levels and messages are test notifications to the operator.
+> **Scope:** experimental prototype on simulated sensor data. It has **not** been field-validated and must not be used as an operational or life-safety warning system. The only hardware is one real node in a lab flume (made by Hoàng Khắc Anh Nhật), shown on its own page and never used for levels. Levels and messages are test notifications to the operator.
 
 ## Two repositories
 
@@ -17,9 +17,9 @@ This repo was split from lews-system at tag `pre-split-2026-12-17` (`516eb48`) w
 backend/
   lews/          Python package: iot (simulator, ingestion, QC, health, pipeline), temporal (W1, W3, WSR), fusion (fuse(),
                  lsa2_8 lookup, node state), engine (reservoir chain), live (simulator, worker, store, rain feed),
-                 notify (Zalo / SMS / dry-run), ai (R7 service + shadow), db (migrations, loader), packs (pack readers)
+                 notify (Zalo / SMS / dry-run), ai (R7 service + shadow), lab (real lab node), db (migrations, loader), packs (pack readers)
   config/        sensor contract v2, node registry, simulator_v1 (generated in lews-system), warning_config, notify_config
-  db/migrations/ 001–007 SQL (never edit an applied file; add a new one)
+  db/migrations/ 001–008 SQL (never edit an applied file; add a new one)
   packs/         input data packs, byte-equal to lews-system: m16_1, m16_11, lsa2_8 rasters, m14_7 model manifest, GPM
   tests/         pytest (PostgreSQL tests behind the pg marker)
   Dockerfile, Dockerfile.ai

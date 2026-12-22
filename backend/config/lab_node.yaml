@@ -1,0 +1,9 @@
+# m17_2: the lab node of Hoàng Khắc Anh Nhật (flume test, PHYSICAL_SENSOR_LAB). Read by lews.lab.service.
+# The tilt rule (0.3 deg in 20 s) is pre-registered and lives in lews/lab/core.py: it is not a setting.
+node_id: LAB_NHAT_01
+owner: Hoàng Khắc Anh Nhật
+moisture:  # two-point calibration, relative moisture 0-100 %, derived from three measured CSVs (not volumetric)
+  adc_dry: 2377
+  adc_wet: 1620
+  status: chờ Anh Nhật xác nhận
+offline_after_s: 30
