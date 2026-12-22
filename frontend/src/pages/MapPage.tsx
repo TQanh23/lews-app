@@ -131,7 +131,7 @@ export function MapPage() {
           </div>
         </div>
       )}
-      <SourceLines keys={["node", "site"]} />
+      <SourceLines keys={["node", "rain", "site"]} />
     </section>
   )
 }
