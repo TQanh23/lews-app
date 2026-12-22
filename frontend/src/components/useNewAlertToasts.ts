@@ -16,10 +16,10 @@ export function newAlerts(seen: Set<string>, items: Alert[]): Alert[] {
 }
 
 /** ops.status_bar pop-ups: the first load of the tab only remembers what exists; later, at most 3 toasts per poll. */
-export function useNewAlertToasts() {
+export function useNewAlertToasts(enabled: boolean) {
   const { data } = useLatestAlerts()
   useEffect(() => {
-    if (!data) return
+    if (!data || !enabled) return
     const raw = sessionStorage.getItem(KEY)
     const items = data.items.filter((a) => a.status !== "BACKFILL")
     if (raw === null) {
@@ -33,5 +33,5 @@ export function useNewAlertToasts() {
       toast(`Tin mới: ${a.level ?? "–"} · nút ${a.node_id ?? "–"} · lúc ${vn(a.ts_utc)}`, { icon: "🔔" })
     fresh.forEach((a) => seen.add(key(a)))
     sessionStorage.setItem(KEY, JSON.stringify([...seen]))
-  }, [data])
+  }, [data, enabled])
 }
