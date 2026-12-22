@@ -164,3 +164,16 @@ def test_states_and_alerts_empty_and_mixed(empty, mixed):
 def test_missing_database_is_503(tmp_path, path):
     r = client(f"sqlite:///{(tmp_path / 'none.sqlite').as_posix()}").get(path)
     assert r.status_code == 503 and r.json()["detail"]["status"] == "DB_DOWN"
+
+
+def test_alerts_of_one_run(filled):
+    """run_id: exactly the messages of that run, as Store.alerts (the "Thông báo của nút" table of the node page)."""
+    url, st = filled
+    c = TestClient(create_app(url))
+    for run in st.runs():
+        rid = int(run["run_id"])
+        al = st.alerts(rid)
+        want = set(al[al["status"] != "BACKFILL"]["event_id"])
+        body = c.get("/api/alerts", params={"run_id": rid, "limit": 200}).json()
+        assert {a["event_id"] for a in body["items"]} == want and body["total"] == len(want)
+        assert all(a["run_id"] == rid for a in body["items"])

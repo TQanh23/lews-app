@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query"
-import { getAlerts, getDistricts, getMapInfo, getMeta, getNodes, getNodeStates, getStatus, type LevelInfo } from "./client"
+import { getAlerts, getDistricts, getMapInfo, getMeta, getNodes, getNodeStates, getStatus, type LevelInfo, type States } from "./client"
 
 export const REFRESH_MS = 5_000
 const BACKOFF_MS = 15_000
@@ -8,6 +8,11 @@ const BACKOFF_MS = 15_000
 // Poll every 5 s; after a failed fetch (already retried once) wait 15 s. No polling in a hidden tab.
 const poll = (q: { state: { status: string } }) => (q.state.status === "error" ? BACKOFF_MS : REFRESH_MS)
 const live = { refetchInterval: poll, refetchIntervalInBackground: false, retry: 1 } as const
+// Loaded once; if the API was down when the page opened, keep asking until it answers (level names and colours need it).
+const once = {
+  staleTime: Infinity,
+  refetchInterval: (q: { state: { data: unknown } }) => (q.state.data === undefined ? BACKOFF_MS : false),
+} as const
 
 export const useStatus = () => useQuery({ queryKey: ["status"], queryFn: getStatus, ...live })
 export const useNodes = () => useQuery({ queryKey: ["nodes"], queryFn: getNodes, ...live })
@@ -16,22 +21,24 @@ export const useNodeStates = (id: string | undefined, days: number) =>
     queryKey: ["states", id, days],
     queryFn: () => getNodeStates(id!, days),
     enabled: !!id,
-    placeholderData: keepPreviousData,
+    // Keep the old chart while the window changes, never the chart of another node.
+    placeholderData: (prev: States | undefined) => (prev?.node_id === id ? prev : undefined),
     ...live,
   })
-export const useMeta = () => useQuery({ queryKey: ["meta"], queryFn: getMeta, staleTime: Infinity })
-export const useMapInfo = () => useQuery({ queryKey: ["map"], queryFn: getMapInfo, staleTime: Infinity })
-export const useDistricts = () => useQuery({ queryKey: ["districts"], queryFn: getDistricts, staleTime: Infinity })
+export const useMeta = () => useQuery({ queryKey: ["meta"], queryFn: getMeta, ...once })
+export const useMapInfo = () => useQuery({ queryKey: ["map"], queryFn: getMapInfo, ...once })
+export const useDistricts = () => useQuery({ queryKey: ["districts"], queryFn: getDistricts, ...once })
 
 /** The newest 200 messages (BACKFILL excluded by the API), for the new-message pop-ups. */
 export const useLatestAlerts = () =>
   useQuery({ queryKey: ["alerts", "latest"], queryFn: () => getAlerts({ limit: 200 }), ...live })
 
-export const useNodeAlerts = (id: string | undefined) =>
+/** Messages of one run (the newest run of the node): older replay loops must not push them out of the page. */
+export const useRunAlerts = (runId: number | undefined) =>
   useQuery({
-    queryKey: ["alerts", "node", id],
-    queryFn: () => getAlerts({ node_id: id, limit: 200 }),
-    enabled: !!id,
+    queryKey: ["alerts", "run", runId],
+    queryFn: () => getAlerts({ run_id: runId, limit: 200 }),
+    enabled: runId != null,
     ...live,
   })
 

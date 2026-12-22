@@ -495,6 +495,7 @@ export interface operations {
         parameters: {
             query?: {
                 node_id?: string | null;
+                run_id?: number | null;
                 status?: string | null;
                 include_backfill?: boolean;
                 limit?: number;

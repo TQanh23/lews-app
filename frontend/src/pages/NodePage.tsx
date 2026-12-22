@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router"
-import { useLevels, useMeta, useNodeAlerts, useNodes, useNodeStates } from "@/api/hooks"
+import { useLevels, useMeta, useNodes, useNodeStates, useRunAlerts } from "@/api/hooks"
 import { AlertTable } from "@/components/AlertTable"
 import { LevelBadge } from "@/components/LevelBadge"
 import { NodeChart } from "@/components/NodeChart"
@@ -26,7 +26,7 @@ export function NodePage() {
   const selected = nodes?.find((x) => x.node_id === selectedId)
 
   const statesQuery = useNodeStates(selected?.state ? selected.node_id : undefined, days)
-  const alertsQuery = useNodeAlerts(selected?.node_id)
+  const alertsQuery = useRunAlerts(selected?.run_id)
 
   const nodeAlerts = selected
     ? (alertsQuery.data?.items ?? []).filter((a) => a.run_id === selected.run_id)
@@ -145,7 +145,9 @@ export function NodePage() {
                     ))}
                   </div>
 
-                  {statesQuery.isPending || !statesQuery.data ? (
+                  {statesQuery.isError && !statesQuery.data ? (
+                    <p className="text-sm text-destructive">Không tải được đồ thị.</p>
+                  ) : statesQuery.isPending || !statesQuery.data ? (
                     <p className="text-sm text-muted-foreground">Đang tải đồ thị…</p>
                   ) : (
                     <NodeChart s={statesQuery.data} levels={levels} />

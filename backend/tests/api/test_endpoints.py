@@ -41,6 +41,14 @@ def test_nodes_filled(filled):
         assert n["state"]["ts_utc"].replace("Z", "+00:00") == last["ts_utc"].isoformat()
 
 
+def test_nodes_do_not_need_the_pack_tables(filled, monkeypatch):
+    """Dot positions come from the static pack, also when LEWS_DB_URL is set but its database has no pack tables."""
+    monkeypatch.setenv("LEWS_DB_URL", "postgresql+psycopg://x:x@127.0.0.1:1/none")
+    views.site_points.cache_clear()
+    r = client(filled[0]).get("/api/nodes")
+    assert r.status_code == 200 and all(n["site"] for n in r.json())
+
+
 def test_status_filled(filled):
     s = client(filled[0]).get("/api/status").json()
     assert s["state"] in ("LIVE", "PAUSED", "DOWN") and s["db"] == "sqlite"

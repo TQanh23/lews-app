@@ -10,6 +10,9 @@ on:
       - backend/packs/m14_7/**
       - backend/Dockerfile.ai
       - backend/tests/ai/**
+      - requirements-lock.txt  # scikit-learn/joblib/numpy decide what R7 predicts
+      - pyproject.toml
+      - .github/workflows/model-gate.yml
   workflow_dispatch:
   workflow_call:
 
