@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router"
 import { Toaster } from "sonner"
-import { Banner } from "./Banner"
+import { LAB } from "@/lib/labels"
+import { Banner, BannerBox } from "./Banner"
 import { RouteBoundary } from "./RouteBoundary"
 import { StatusBar } from "./StatusBar"
 import { useNewAlertToasts } from "./useNewAlertToasts"
@@ -10,12 +11,15 @@ const PAGES = [
   { path: "/theo-doi-nut", title: "Theo dõi nút" },
   { path: "/ban-do", title: "Bản đồ" },
   { path: "/thong-bao", title: "Thông báo" },
+  { path: "/nut-that", title: "Nút thật" },
   { path: "/gioi-thieu", title: "Giới thiệu" },
 ] as const
 
 export function Layout() {
-  useNewAlertToasts()
   const { pathname } = useLocation()
+  // The banner, status bar and message pop-ups are about the simulated nodes: not on the page of the real one.
+  const lab = pathname.startsWith("/nut-that")
+  useNewAlertToasts(!lab)
   return (
     <div className="mx-auto flex min-h-svh max-w-7xl flex-col gap-3 p-4">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -34,8 +38,14 @@ export function Layout() {
           ))}
         </nav>
       </header>
-      <Banner />
-      <StatusBar />
+      {lab ? (
+        <BannerBox text={LAB.banner} />
+      ) : (
+        <>
+          <Banner />
+          <StatusBar />
+        </>
+      )}
       <main className="flex-1">
         <RouteBoundary key={pathname.split("/")[1]}>
           <Outlet />

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { ALERT_RULE, ALERT_VI, ALERTS_TEXT, ABOUT, BANNERS, HEALTH_VI, NODE_STATUS, SOURCE_LINES, STATUS, STATUS_VI, SUSC, expandKeys } from "./labels"
+import { ALERT_RULE, ALERT_VI, ALERTS_TEXT, ABOUT, BANNERS, HEALTH_VI, LAB, NODE_STATUS, SOURCE_LINES, STATUS, STATUS_VI, SUSC, expandKeys } from "./labels"
 
 const SRC = resolve(__dirname, "..")
 const files = (d: string): string[] =>
@@ -24,7 +24,7 @@ describe("G4 wording", () => {
   })
 
   it("every banner says simulated and not an official warning", () => {
-    for (const b of Object.values(BANNERS)) {
+    for (const b of [...Object.values(BANNERS), LAB.banner]) {
       expect(b).toContain("mô phỏng")
       expect(b).toContain("không phải cảnh báo chính thức")
     }

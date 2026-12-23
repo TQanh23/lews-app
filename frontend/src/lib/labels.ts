@@ -20,6 +20,33 @@ export const BANNERS: Record<Mode, string> = {
     "là thông báo thử nghiệm cho người vận hành, không phải cảnh báo chính thức.",
 }
 
+// m17_2: the page of the real lab node (not in lews_ui: Streamlit has no such page).
+export const LAB = {
+  banner:
+    "Dữ liệu đo thật từ một nút cảm biến trong máng thí nghiệm (PHYSICAL_SENSOR_LAB), nút do Hoàng Khắc Anh Nhật làm. " +
+    "Các trang khác dùng nút mô phỏng. Đây là thử nghiệm, không phải cảnh báo chính thức.",
+  states: {
+    STILL: { color: "#2ECC71", label: "Đứng yên" },
+    MOVING: { color: "#E67E22", label: "Đang dịch chuyển nhanh" },
+    NO_REFERENCE: { color: "#95A5A6", label: "Chưa đủ dữ liệu" },
+    OFFLINE: { color: "#E74C3C", label: "Mất kết nối" },
+    REPLAYED: { color: "#95A5A6", label: "Đã phát xong" },
+  },
+  radio: "Nhận qua LoRa",
+  replay: "Phát lại dữ liệu đo ngày",
+  rule:
+    "Đang dịch chuyển nhanh = độ nghiêng đổi ít nhất 0,3° trong 20 s. Ngưỡng chọn từ 2 lần đo, mới thử ngoài mẫu " +
+    "trên 1 lần.",
+  moisture: "Độ ẩm tương đối theo hiệu chỉnh hai điểm của Anh Nhật, không phải độ ẩm thể tích.",
+  mismatch:
+    "Độ ẩm nút gửi khác độ ẩm tính từ ADC hơn 0,5 điểm %: nút đang chạy bản firmware có bảng hiệu chỉnh khác. Đồ thị " +
+    "vẽ giá trị tính từ ADC.",
+  empty: "Dịch vụ đã bật, chưa nhận gói tin nào.",
+  off: "Dịch vụ nút thí nghiệm chưa bật",
+  offHelp: "Các trang khác không phụ thuộc dịch vụ này. Bật bằng Docker (không dùng Docker: xem README):",
+  offCommand: "docker compose --profile lab up -d",
+} as const
+
 export const SOURCE_LINES = {
   node: "Nút: nút cảm biến mô phỏng (SIMULATED_SENSOR, bộ sinh m13_1), gói tin payload v2 qua gateway giả lập.",
   rain:
@@ -143,7 +170,7 @@ export const ABOUT = {
     "Bản đồ nhạy cảm: LSA v2 (lsa2_8) Yên Bái, raster 30 m (HISTORICAL_EVENT); là mức nhạy cảm tương đối " +
     "của địa hình, không phải xác suất sạt lở.",
   limits: [
-    "Prototype thử nghiệm: chưa lắp nút thật, chưa kiểm chứng ngoài thực địa; không dùng để ra quyết định an toàn.",
+    "Prototype thử nghiệm: nút thật mới chạy trong máng thí nghiệm, chưa kiểm chứng ngoài thực địa; không dùng để ra quyết định an toàn.",
     "Ngưỡng QC mới hiệu chỉnh một phần trên dữ liệu bên thứ ba; WSR chọn trên chuỗi HYDRUS-1D, không trên sạt lở thật.",
     "Tin nhắn chỉ gửi người vận hành. Phát tin cho cộng đồng do cơ quan có thẩm quyền thực hiện (QĐ 18/2021/QĐ-TTg).",
     "Không có mô hình AI trong chuỗi ra mức; luật WSR là luật chính.",

@@ -48,6 +48,18 @@ cd frontend; streamlit run lews_ui/ops_app.py               # operator app alone
 
 Docker: copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, then `docker compose up -d --build`. It starts PostgreSQL, `loader`, `simulator`, `rainfeed`, `worker`, `ai`, `ai_shadow` (image `lews-backend` / `lews-ai`) and `ops` (image `lews-frontend`) on `http://127.0.0.1:8501`. The simulator keeps presets `DEMO_I6` and `NOW_OPENMETEO` running (`LEWS_LIVE_AUTOSTART`). The R7 model file (214 MB) is not in git: copy `results/m14_7/models/R7_s17.joblib` from lews-system to `backend/results/m14_7/models/`, otherwise `ai` answers `/health` with 503 and everything else runs. Notifications are dry-run unless `LEWS_NOTIFY_SEND=1` and `LEWS_LIVE_CHANNEL=sms|zalo` are in `.env` (and `LEWS_LIVE_AUTOSTART_SEND=1` for the autostart runs). PostgreSQL tests run only with `LEWS_DB_URL` set and reload the whole m16_1 pack into that database, so point it at a dev database.
 
+## Real lab node (m17_2)
+
+The page "Nút thật" of the React app shows one real sensor node in a flume, made by Hoàng Khắc Anh Nhật (ESP32, MPU6050, capacitive soil sensor, LoRa). It has its own service (`lews.lab`, port 8700) and tables, off by default, and never enters the levels or messages. Replay of a measured CSV, no hardware and no Docker, one window per command (the CSVs are not in this public repo):
+
+```powershell
+cd backend;  python -m lews.lab serve
+cd backend;  python -m lews.lab replay results/lab/run3_2212.csv --speed 10
+cd frontend; npm run dev        # open http://127.0.0.1:5173/nut-that
+```
+
+With the real node: start `server.js` as usual and run `python -m lews.lab bridge --source http://<address of the server.js machine>:5000` instead of `replay`. With Docker: `docker compose --profile lab up -d` (page on `http://127.0.0.1:8088/nut-that`), plus `--profile lab-bridge` and `LEWS_LAB_SOURCE` in `.env` for the bridge. The service has no login: keep it on 127.0.0.1 or inside the lab network.
+
 ## Known limits
 
 - QC thresholds stay `PLACEHOLDER_UNCALIBRATED` (the m12_30 dict is opt-in); fused levels are display states of a prototype; the truth used in simulation is model FS < 1, not observed landslides.
