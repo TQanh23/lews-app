@@ -184,6 +184,9 @@ services:
     environment: *app-env
     ports:
       - "${LEWS_LAB_BIND:-127.0.0.1}:8700:8700"
+    networks:
+      default:
+        aliases: [lews-lab.internal]  # the name nginx and lab_bridge use; see frontend/nginx.conf
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8700/lab-api/health', timeout=3)"]
       interval: 10s
@@ -198,7 +201,7 @@ services:
   lab_bridge:  # reads GET /api/sensor/history of server.js; an empty LEWS_LAB_SOURCE stops it with the instruction
     <<: *backend
     profiles: ["lab-bridge"]
-    command: ["python", "-m", "lews.lab", "bridge", "--service", "http://lab:8700"]
+    command: ["python", "-m", "lews.lab", "bridge", "--service", "http://lews-lab.internal:8700"]
     environment:
       LEWS_LAB_SOURCE: ${LEWS_LAB_SOURCE:-}  # not ":?": Compose checks it even when the profile is off
     restart: "no"  # the bridge itself retries a lost connection
