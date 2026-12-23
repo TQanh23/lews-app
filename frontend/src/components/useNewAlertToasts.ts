@@ -19,6 +19,9 @@ export function newAlerts(seen: Set<string>, items: Alert[]): Alert[] {
 export function useNewAlertToasts(enabled: boolean) {
   const { data } = useLatestAlerts()
   useEffect(() => {
+    if (!enabled) toast.dismiss()
+  }, [enabled])
+  useEffect(() => {
     if (!data || !enabled) return
     const raw = sessionStorage.getItem(KEY)
     const items = data.items.filter((a) => a.status !== "BACKFILL")

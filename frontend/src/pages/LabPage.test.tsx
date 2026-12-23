@@ -40,9 +40,9 @@ const lab = (sessions: LabSession[], states: Record<number, LabSessionDetail["st
   }),
   down,
 ]
-const open = (path: string) =>
+const open = (path: string, client = new QueryClient()) =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <App />
       </MemoryRouter>
@@ -102,6 +102,28 @@ describe("banner", () => {
     expect(await screen.findByText("Đứng yên")).toBeInTheDocument()
     expect(screen.getByRole("note")).toHaveTextContent(LAB.banner)
     expect(screen.queryByText("Không gọi được máy chủ API")).not.toBeInTheDocument()
+  })
+
+  it("a pop-up of a simulated node does not stay on the lab page", async () => {
+    const alert = (event_id: string, ts_utc: string) => ({
+      run_id: 1, event_id, ts_utc, status: "DRY_RUN", node_id: "N", level: "DANGER", prev_level: null, kind: "RAISE",
+      channel: null, text: null, detected_wall: ts_utc,
+    })
+    const items = [alert("e1", "2017-07-01T00:00:00Z")]
+    server.use(
+      http.get("*/api/alerts", () =>
+        HttpResponse.json({ items, total: items.length, next_cursor: null, server_now_utc: "2026-12-23T02:00:00Z", facets: null })),
+      ...lab([RADIO], { 2: "STILL" }),
+    )
+    const client = new QueryClient()
+    open("/gioi-thieu", client)
+    await waitFor(() => expect(sessionStorage.getItem("lews_seen_alerts")).toContain("e1"))
+    items.push(alert("e2", "2017-07-02T00:00:00Z"))
+    void client.refetchQueries({ queryKey: ["alerts", "latest"] })
+    expect(await screen.findByText(/Tin mới: DANGER/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("link", { name: "Nút thật" }))
+    expect(await screen.findByText("Đứng yên")).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(/Tin mới/)).not.toBeInTheDocument())
   })
 
   it.each(["/tong-quan", "/theo-doi-nut", "/ban-do", "/thong-bao", "/gioi-thieu"])("%s keeps the common banner", async (path) => {
