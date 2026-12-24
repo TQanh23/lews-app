@@ -181,7 +181,10 @@ services:
     <<: *backend
     profiles: ["lab"]
     command: ["python", "-m", "lews.lab", "serve", "--host", "0.0.0.0"]
-    environment: *app-env
+    env_file: .env  # m17_3: LEWS_LAB_CHANNEL (empty = no message), LEWS_NOTIFY_SEND, SMSGW_* / ZALO_*
+    environment:
+      <<: *app-env
+      LEWS_LAB_DB_URL: ""  # .env may name the database of a run without Docker
     ports:
       - "${LEWS_LAB_BIND:-127.0.0.1}:8700:8700"
     networks:

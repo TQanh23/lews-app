@@ -126,6 +126,9 @@ def test_same_answers_on_postgresql():
         assert [(s["n_packets"], s["first_ts_utc"]) for s in mine] == [(3, "2026-12-21T08:01:20.300Z")]
         s = client.get(f"/lab-api/sessions/{mine[0]['session_id']}").json()
         assert (s["state"], [e["packet_seq"] for e in s["episodes"]]) == ("MOVING", [3])
+        alert = lambda: next(a for a in client.get("/lab-api/alerts").json() if a["session_id"] == s["session_id"])  # m17_3
+        assert (alert()["packet_seq"], alert()["mode"], alert()["message_status"], alert()["acked_at"]) == (3, "REPLAY", "OFF", None)
+        assert client.post(f"/lab-api/alerts/{alert()['alert_id']}/ack").status_code == 200 and alert()["acked_at"]
     finally:
         with create_engine(url).begin() as c:
             c.execute(text("DELETE FROM lab_session WHERE source = :s"), {"s": src})

@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 import { MemoryRouter } from "react-router"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import type { LabSession, LabSessionDetail } from "@/api/lab"
+import type { LabAlert, LabSession, LabSessionDetail } from "@/api/lab"
 import { App } from "@/App"
 import { BANNERS, LAB } from "@/lib/labels"
 
@@ -28,11 +28,16 @@ const detail = (s: LabSession, state: LabSessionDetail["state"]): LabSessionDeta
 
 const server = setupServer()
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }))
-afterEach(() => { server.resetHandlers(); sessionStorage.clear() })
+afterEach(() => { server.resetHandlers(); sessionStorage.clear(); vi.unstubAllGlobals() })
 afterAll(() => server.close())
 
 const down = http.get("*/api/*", () => HttpResponse.error())
-const lab = (sessions: LabSession[], states: Record<number, LabSessionDetail["state"]>) => [
+const ALERT: LabAlert = {
+  alert_id: 5, session_id: 2, node_id: "LAB_NHAT_01", mode: "LIVE", packet_seq: 7, change_deg: 0.5234, message_status: "OFF",
+  ts_utc: "2026-12-24T07:44:58.300Z", raised_at: "2026-12-24T07:44:59.000Z", acked_at: null,
+}
+const lab = (sessions: LabSession[], states: Record<number, LabSessionDetail["state"]>, alerts: LabAlert[] = []) => [
+  http.get("*/lab-api/alerts", () => HttpResponse.json(alerts)),
   http.get("*/lab-api/sessions", () => HttpResponse.json(sessions)),
   http.get("*/lab-api/sessions/:id", ({ params }) => {
     const s = sessions.find((x) => x.session_id === Number(params.id))!
@@ -56,7 +61,7 @@ describe("Nút thật", () => {
     expect(await screen.findByText("Đang dịch chuyển nhanh")).toBeInTheDocument()
     expect(screen.getByText("Nhận qua LoRa")).toBeInTheDocument()
     expect(screen.getByText("4 / 1")).toBeInTheDocument()
-    const row = within(screen.getByRole("table")).getAllByRole("row")[1]
+    const row = within(screen.getByRole("table", { name: "Các đợt dịch chuyển nhanh" })).getAllByRole("row")[1]
     expect(row).toHaveTextContent("3")
     expect(row).toHaveTextContent("09:00:00")
     expect(row).toHaveTextContent("0,90")
@@ -95,6 +100,100 @@ describe("Nút thật", () => {
   })
 })
 
+describe("Cảnh báo thử nghiệm (m17_3)", () => {
+  const TEXT = "Cảnh báo thử nghiệm: đất trong máng dịch chuyển nhanh. Góc đổi 0,52° trong 20 s, lúc 14:44:58 (gói 7)."
+  const table = () => screen.getByRole("table", { name: "Cảnh báo" })
+
+  it("the red bar stays when the node is still again, and goes after the acknowledgement", async () => {
+    const alerts = [ALERT]
+    server.use(
+      http.post("*/lab-api/alerts/5/ack", () => {
+        alerts[0] = { ...ALERT, acked_at: "2026-12-24T07:46:00.000Z" }
+        return HttpResponse.json({ status: "ok" })
+      }),
+      ...lab([RADIO], { 2: "STILL" }, alerts),
+    )
+    const { container } = open("/nut-that")
+    expect(await screen.findByText("Đứng yên")).toBeInTheDocument()
+    expect(await screen.findByRole("alert")).toHaveTextContent(TEXT)
+    expect(screen.queryByText(LAB.lost)).not.toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/NORMAL|ADVISORY|WATCH|WARNING|DANGER/)
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument())
+    expect(table()).toHaveTextContent("24/12/2026 14:44:5870,52trực tiếp24/12/2026 14:46:00tắt")
+  })
+
+  it("one line per alert, and a replay says so", async () => {
+    server.use(...lab([RADIO, REPLAY], { 2: "STILL", 1: "OFFLINE" }, [{ ...ALERT, message_status: "DRY_RUN" }, { ...ALERT, alert_id: 4, session_id: 1, mode: "REPLAY" }]))
+    open("/nut-that")
+    const bar = await screen.findByRole("alert")
+    expect(within(bar).getAllByRole("button", { name: "Xác nhận" })).toHaveLength(2)
+    expect(within(bar).getByText(TEXT)).toBeInTheDocument()
+    expect(within(bar).getByText(/^Cảnh báo thử nghiệm \(phát lại dữ liệu đo\): /)).toBeInTheDocument()
+    await waitFor(() => expect(table()).toHaveTextContent("thử, không gửi"))
+  })
+
+  it("the bar stays when the acknowledgement does not reach the service", async () => {
+    server.use(http.post("*/lab-api/alerts/5/ack", () => HttpResponse.error()), ...lab([RADIO], { 2: "STILL" }, [ALERT]))
+    open("/nut-that")
+    fireEvent.click(await screen.findByRole("button", { name: "Xác nhận" }))
+    expect(await screen.findByText(LAB.ackFailed)).toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent(TEXT)
+    expect(screen.getByRole("button", { name: "Xác nhận" })).toBeEnabled()
+  })
+
+  it("says the node is lost, whichever session is shown, but not for a finished replay", async () => {
+    server.use(...lab([REPLAY, RADIO], { 2: "OFFLINE", 1: "OFFLINE" }, [ALERT]))
+    const { unmount } = open("/nut-that")
+    expect(await screen.findByText("Đã phát xong")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(LAB.lost))
+    unmount()
+    server.use(...lab([REPLAY, RADIO], { 2: "OFFLINE", 1: "OFFLINE" }, [{ ...ALERT, session_id: 1, mode: "REPLAY" }]))
+    open("/nut-that")
+    expect(await screen.findByText("Đã phát xong")).toBeInTheDocument()
+    expect(await screen.findByRole("alert")).not.toHaveTextContent(LAB.lost)
+  })
+
+  it("the bar stays when the service stops", async () => {
+    server.use(...lab([RADIO], { 2: "MOVING" }, [ALERT]))
+    const client = new QueryClient()
+    open("/nut-that", client)
+    expect(await screen.findByRole("alert")).toHaveTextContent(TEXT)
+    server.use(http.get("*/lab-api/*", () => new HttpResponse(null, { status: 502 })))
+    await waitFor(() => expect(screen.getByText(LAB.lost)).toBeInTheDocument(), { timeout: 6000 })
+    expect(screen.getByText(new RegExp("^Cảnh báo thử nghiệm:"))).toBeInTheDocument()
+  }, 10_000)
+
+  it("beeps only when turned on, until the acknowledgement", async () => {
+    const beep = { start: vi.fn(), stop: vi.fn(), connect: vi.fn(), loop: false }
+    const close = vi.fn()
+    vi.stubGlobal("AudioContext", class {
+      sampleRate = 100
+      close = close
+      createBuffer = () => ({ getChannelData: () => new Float32Array(100) })
+      createBufferSource = () => beep
+    })
+    const alerts = [ALERT]
+    server.use(
+      http.post("*/lab-api/alerts/5/ack", () => {
+        alerts[0] = { ...ALERT, acked_at: "2026-12-24T07:46:00.000Z" }
+        return HttpResponse.json({ status: "ok" })
+      }),
+      ...lab([RADIO], { 2: "STILL" }, alerts),
+    )
+    open("/nut-that")
+    await screen.findByRole("alert")
+    expect(beep.start).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "Bật âm báo" }))
+    expect(beep.start).toHaveBeenCalledOnce()
+    expect(beep.loop).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
+    await waitFor(() => expect(beep.stop).toHaveBeenCalledOnce())
+    fireEvent.click(screen.getByRole("button", { name: "Tắt âm báo" }))
+    expect(close).toHaveBeenCalledOnce()
+  })
+})
+
 describe("banner", () => {
   it("the lab page has its own banner and no status bar of the simulated nodes", async () => {
     server.use(...lab([RADIO], { 2: "STILL" }))
@@ -127,10 +226,12 @@ describe("banner", () => {
   })
 
   it.each(["/tong-quan", "/theo-doi-nut", "/ban-do", "/thong-bao", "/gioi-thieu"])("%s keeps the common banner", async (path) => {
-    server.use(down)
+    const labCalls = vi.fn()
+    server.use(http.all("*/lab-api/*", () => { labCalls(); return HttpResponse.error() }), down)
     open(path)
     expect(screen.getByRole("note")).toHaveTextContent(BANNERS.replay)
     expect(screen.getByRole("link", { name: "Nút thật" })).toHaveAttribute("href", "/nut-that")
     await waitFor(() => expect(screen.getByText("Không gọi được máy chủ API")).toBeInTheDocument(), { timeout: 4000 })
+    expect(labCalls).not.toHaveBeenCalled()
   })
 })

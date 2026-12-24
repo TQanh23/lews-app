@@ -9,6 +9,7 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from lews.lab import core
@@ -43,10 +44,11 @@ def read_csv(path) -> list:
         return [to_packet({k: value(v) for k, v in row.items() if isinstance(v, str)}) for row in csv.DictReader(f)]
 
 
-def send(service: str, packet: dict, source: str = "radio") -> str:
+def send(service: str, packet: dict, source: str = "radio", age_s: float = 0.0) -> str:
     """'ok', 'duplicate', or 'refused: <reason>' (400); anything else raises."""
     req = urllib.request.Request(f"{service.rstrip('/')}/api/sensor", data=json.dumps(packet).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", "X-LEWS-Source": source})
+                                 headers={"Content-Type": "application/json", "X-LEWS-Source": source,
+                                          "X-LEWS-Age": f"{age_s:.0f}"})
     try:
         with OPENER.open(req, timeout=10) as resp:
             return json.load(resp)["status"]
@@ -56,10 +58,19 @@ def send(service: str, packet: dict, source: str = "radio") -> str:
         return f"refused: {json.load(e)['message']}"
 
 
+def age(now: str | None, received_at: str | None) -> float:
+    """Seconds between two times of server.js; 0 (treated as new) when one is missing or not readable."""
+    try:
+        return max(0.0, (parsedate_to_datetime(now) - datetime.fromisoformat(received_at)).total_seconds())
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def bridge_once(source: str, service: str, sent: set) -> int:
     """Copy the packets of the history that are not in `sent` (updated in place); returns how many were new."""
     with OPENER.open(f"{source.rstrip('/')}/api/sensor/history?limit=300", timeout=10) as resp:
         history = json.load(resp)
+        now = resp.headers.get("Date")  # clock of server.js, the one that wrote receivedAt: no skew between machines
     if not isinstance(history, list):
         raise ValueError("history is not a list")
     new, current = 0, set()
@@ -68,7 +79,7 @@ def bridge_once(source: str, service: str, sent: set) -> int:
         current.add(key)
         if key in sent:
             continue
-        status = send(service, p)
+        status = send(service, p, age_s=age(now, p["receivedAt"]))
         sent.add(key)
         new += status == "ok"
         if status.startswith("refused"):

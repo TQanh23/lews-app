@@ -1,4 +1,4 @@
-"""Storage of the lab node (m17_2): tables of db/migrations/008_lab_node.sql on PostgreSQL, or the same tables in SQLite.
+"""Storage of the lab node (m17_2, m17_3): tables of db/migrations/008 and 009 on PostgreSQL, or the same tables in SQLite.
 URL: LEWS_LAB_DB_URL, else LEWS_DB_URL, else the SQLite file results/lab/lab.sqlite. Every timestamp is UTC.
 """
 import os
@@ -30,7 +30,14 @@ LAB_PACKET = Table(
     *[Column(c, Float, nullable=False) for c in ("moisture_node_pct", "acc_g", "dynamic_rms_g", "dynamic_variance",
                                                  "gyro_rms_dps", "tilt_deg")],
     Column("received_at", TS, nullable=False), Column("ingested_at", TS, nullable=False))
-TABLES = [LAB_SESSION, LAB_PACKET]
+LAB_ALERT = Table(  # m17_3, db/migrations/009_lab_alert.sql
+    "lab_alert", MD,
+    Column("alert_id", BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True),
+    Column("session_id", BigInteger, nullable=False), Column("mode", Text, nullable=False),
+    Column("packet_seq", BigInteger, nullable=False), Column("window_end_ms", BigInteger, nullable=False),
+    Column("change_deg", Float, nullable=False), Column("raised_at", TS, nullable=False),
+    Column("message_status", Text, nullable=False), Column("acked_at", TS), Column("handled_ms", BigInteger))
+TABLES = [LAB_SESSION, LAB_PACKET, LAB_ALERT]
 
 
 def utc(t: datetime) -> datetime:
@@ -58,8 +65,9 @@ class Store:
             self.engine = create_engine(url, connect_args={"options": "-c TimeZone=UTC"}, pool_pre_ping=True)
             migrate(self.engine)
 
-    def add(self, session: dict, packet: dict, boot_count: int = None) -> bool:
-        """Store one packet in its boot session (opened when needed); False when it is already there.
+    def add(self, session: dict, packet: dict, boot_count: int = None, fresh: bool = False, message: str = "OFF"):
+        """Store one packet in its boot session (opened when needed): (is it new, the alert it raised or None).
+        fresh: the packet may raise an alert; message: message_status of a new alert (OFF or PENDING).
         session: source, transmission, provenance, node_id; packet: the lab_packet columns except the session and
         ingested_at."""
         received, end_ms = packet["received_at"].timestamp(), packet["window_end_ms"]
@@ -77,7 +85,7 @@ class Store:
             if c.execute(select(p.session_id).join(LAB_SESSION, s.session_id == p.session_id).where(
                     s.source == session["source"], p.packet_seq == packet["packet_seq"], p.window_end_ms == end_ms,
                     or_(p.session_id == sid, p.received_at == packet["received_at"])).limit(1)).first():
-                return False
+                return False, None
             if sid is None:
                 sid = c.execute(insert(LAB_SESSION).values(**session, boot_epoch=boot, max_end_ms=end_ms,
                                                            boot_count=boot_count, created_wall=now)
@@ -86,7 +94,52 @@ class Store:
                 c.execute(update(LAB_SESSION).where(s.session_id == sid).values(
                     boot_epoch=min(boot, known[i]["boot_epoch"]), max_end_ms=max(end_ms, known[i]["max_end_ms"])))
             c.execute(insert(LAB_PACKET).values(session_id=sid, **packet, ingested_at=now))
+            return True, self._raise(c, sid, session, end_ms, message, now) if fresh else None
+
+    def _raise(self, c, sid: int, session: dict, since_ms: int, message: str, now: datetime) -> dict | None:
+        """At most one alert per session waits for its acknowledgement; same transaction as the packet."""
+        p, a = LAB_PACKET.c, LAB_ALERT.c
+        last = c.execute(select(LAB_ALERT).where(a.session_id == sid).order_by(a.alert_id.desc()).limit(1)).mappings().first()
+        if last and last["acked_at"] is None:
+            return None
+        rows = c.execute(select(p.window_end_ms, p.tilt_deg, p.packet_seq).where(p.session_id == sid)
+                         .order_by(p.window_end_ms, p.packet_seq)).all()
+        tilt = [(r[0], r[1]) for r in rows]
+        change = core.tilt_change(tilt)
+        i = core.alert_packet(tilt, change, since_ms, last["handled_ms"] if last else None)
+        if i is None:
+            return None
+        row = {"session_id": sid, "mode": "LIVE" if session["transmission"] == "RADIO" else "REPLAY",
+               "packet_seq": rows[i][2], "window_end_ms": rows[i][0], "change_deg": change[i], "raised_at": now,
+               "message_status": message}
+        return {**row, "alert_id": c.execute(insert(LAB_ALERT).values(**row).returning(a.alert_id)).scalar_one()}
+
+    def alerts(self, limit: int = 50) -> list:
+        """Newest first, with boot_epoch of the session (time of the packet = boot_epoch + window_end_ms)."""
+        a, s = LAB_ALERT.c, LAB_SESSION.c
+        q = (select(LAB_ALERT, s.boot_epoch, s.node_id).join(LAB_SESSION, s.session_id == a.session_id)
+             .order_by(a.alert_id.desc()).limit(limit))
+        with self.engine.connect() as c:
+            return [dict(r) for r in c.execute(q).mappings()]
+
+    def ack(self, alert_id: int) -> bool:
+        """Acknowledge once (a second click changes nothing); False when there is no such alert."""
+        a, s = LAB_ALERT.c, LAB_SESSION.c
+        with self.lock, self.engine.begin() as c:
+            sid = c.execute(select(a.session_id).where(a.alert_id == alert_id)).scalar()
+            if sid is None:
+                return False
+            newest = c.execute(select(s.max_end_ms).where(s.session_id == sid)).scalar_one()
+            c.execute(update(LAB_ALERT).where(a.alert_id == alert_id, a.acked_at.is_(None))
+                      .values(acked_at=datetime.now(timezone.utc), handled_ms=newest))
         return True
+
+    def message_status(self, status: str, alert_id: int = None):
+        """Result of one message; without alert_id: PENDING rows left by a stopped service (never sent again)."""
+        a = LAB_ALERT.c
+        where = a.alert_id == alert_id if alert_id is not None else a.message_status == "PENDING"
+        with self.engine.begin() as c:
+            c.execute(update(LAB_ALERT).where(where).values(message_status=status))
 
     def sessions(self, limit: int = 50, session_id: int = None) -> list:
         """Newest first, with the packet count and the window range of each session."""

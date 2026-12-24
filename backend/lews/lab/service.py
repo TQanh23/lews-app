@@ -1,9 +1,11 @@
 """The lab node service (m17_2): takes packets as Anh Nhat's server.js does, and serves them to the "Nút thật" page.
 
 POST /api/sensor            201 ok, 200 duplicate, 400 with the reason. JSON of server.js, plus optional receivedAt (ISO,
-                            UTC) and bootCount; header X-LEWS-Source: radio (default) or replay:<sha8>:<start>. Every other
-                            field is ignored, predictedPorePressureKpa and measurementTime ("TIME_ERROR") included.
-GET /lab-api/health, /lab-api/sessions, /lab-api/sessions/{id}
+                            UTC) and bootCount; header X-LEWS-Source: radio (default) or replay:<sha8>:<start>; header
+                            X-LEWS-Age: seconds since server.js received it (default 0). Every other field is ignored,
+                            predictedPorePressureKpa and measurementTime ("TIME_ERROR") included.
+GET /lab-api/health, /lab-api/sessions, /lab-api/sessions/{id}, /lab-api/alerts
+POST /lab-api/alerts/{id}/ack   m17_3: the only write of the page
 Run: python -m lews.lab serve (port 8700). No login: publish it only on 127.0.0.1 or inside the lab network.
 """
 import re
@@ -11,11 +13,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
-from fastapi import Body, FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, Body, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from lews.lab import core
+from lews.lab import core, message
 from lews.lab.store import Store, utc
 
 CONFIG = Path(__file__).resolve().parents[2] / "config" / "lab_node.yaml"
@@ -39,10 +41,11 @@ def parse_received(v) -> datetime | None:
         return None
 
 
-def create_app(url: str = None) -> FastAPI:
+def create_app(url: str = None, channel=None) -> FastAPI:
     cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     dry, wet = cfg["moisture"]["adc_dry"], cfg["moisture"]["adc_wet"]
-    store = Store(url)
+    store, channel = Store(url), channel or message.channel()
+    store.message_status("INTERRUPTED")
     app = FastAPI(title="LEWS nút thí nghiệm (m17_2)", version="m17_2",
                   description="Thử nghiệm trong máng, nút của Hoàng Khắc Anh Nhật. Không phải cảnh báo chính thức.")
 
@@ -51,7 +54,8 @@ def create_app(url: str = None) -> FastAPI:
         return refusal("json")
 
     @app.post("/api/sensor", status_code=201)
-    def sensor(d: dict = Body(...), source: str = Header("radio", alias="X-LEWS-Source")):
+    def sensor(later: BackgroundTasks, d: dict = Body(...), source: str = Header("radio", alias="X-LEWS-Source"),
+               age_s: float = Header(0.0, alias="X-LEWS-Age")):
         reason = core.check_packet(d)
         if reason:
             return refusal(reason)
@@ -64,15 +68,19 @@ def create_app(url: str = None) -> FastAPI:
             return refusal("bootCount")
         if not SOURCE.fullmatch(source):
             return refusal("X-LEWS-Source")
-        new = store.add(
-            {"source": source, "transmission": "RADIO" if source == "radio" else "SIMULATED_REPLAY",
+        radio = source == "radio"
+        new, alert = store.add(
+            {"source": source, "transmission": "RADIO" if radio else "SIMULATED_REPLAY",
              "provenance": "PHYSICAL_SENSOR_LAB", "node_id": cfg["node_id"]},
             {"packet_seq": int(d["packetSeq"]), "window_start_ms": int(d["windowStartMillis"]),
              "window_end_ms": int(d["windowEndMillis"]), "soil_adc": int(d["soilRawMean"]),
              "moisture_node_pct": d["soilMoistureRelativePct"], "acc_g": d["acc_magnitude_mean_g"],
              "dynamic_rms_g": d["dynamic_rms_g"], "dynamic_variance": d["dynamic_variance_m_s4"],
              "gyro_rms_dps": d["gyro_rms_deg_s"], "tilt_deg": d["tilt_reference_mean_deg"], "received_at": received},
-            boot_count)
+            boot_count, fresh=not radio or age_s <= core.FRESH_S, message="PENDING" if channel and radio else "OFF")
+        if alert and alert["message_status"] == "PENDING":
+            body = message.text(alert["change_deg"], received.timestamp())
+            later.add_task(lambda: store.message_status(message.deliver(channel, body), alert["alert_id"]))
         return {"status": "ok"} if new else JSONResponse({"status": "duplicate"})
 
     def info(s: dict) -> dict:
@@ -114,5 +122,18 @@ def create_app(url: str = None) -> FastAPI:
                 "ts_utc": [ts(t) for t, _ in tilt], "moisture_pct": moisture, "soil_adc": [r["soil_adc"] for r in rows],
                 "tilt_deg": [x for _, x in tilt], "tilt_change": change,
                 "dynamic_rms_g": [r["dynamic_rms_g"] for r in rows]}
+
+    @app.get("/lab-api/alerts")
+    def alerts():
+        return [{**{k: a[k] for k in ("alert_id", "session_id", "node_id", "mode", "packet_seq", "change_deg",
+                                      "message_status")},
+                 "ts_utc": iso(a["boot_epoch"] + a["window_end_ms"] / 1000), "raised_at": iso(utc(a["raised_at"]).timestamp()),
+                 "acked_at": iso(utc(a["acked_at"]).timestamp()) if a["acked_at"] else None} for a in store.alerts()]
+
+    @app.post("/lab-api/alerts/{alert_id}/ack")
+    def ack(alert_id: int):
+        if not store.ack(alert_id):
+            raise HTTPException(404, detail="alert")
+        return {"status": "ok"}
 
     return app

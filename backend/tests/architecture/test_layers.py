@@ -39,7 +39,8 @@ FORBIDDEN = {
 KNOWN = {
     ("backend/lews/notify/__main__.py", "lews.packs.data"): "lệnh replay đọc pack m16_1 (giữ)",
     ("backend/lews/live/store.py", "lews.db.migrate"): "store áp migration 005 khi dùng PostgreSQL",
-    ("backend/lews/lab/store.py", "lews.db.migrate"): "store áp migration 008 khi dùng PostgreSQL",
+    ("backend/lews/lab/store.py", "lews.db.migrate"): "store áp migration 008, 009 khi dùng PostgreSQL",
+    ("backend/lews/lab/message.py", "lews.notify.notifier"): "tin nhắn thử nghiệm của nút thật dùng lại kênh SMS/Zalo (m17_3)",
 }
 
 

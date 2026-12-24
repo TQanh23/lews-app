@@ -14,6 +14,7 @@ BOOT_TOL_S = 75.0     # the first packet of a boot is sent after ~70 s, so two b
 LATE_MAX_S = 600.0    # a packet delayed longer than BOOT_TOL_S (Wi-Fi down, queue) still continues its session
 RULE_DEG, RULE_S = 0.3, 20.0
 JITTER_S = 0.5
+FRESH_S = 120.0       # an older packet (backlog of server.js at the first poll) is stored but raises no alert
 
 
 def check_packet(d: dict) -> str | None:
@@ -72,3 +73,19 @@ def episodes(packets: list, change: list) -> list:
         else:
             out.append((t, t, c))
     return out
+
+
+def alert_packet(packets: list, change: list, since_ms: int, handled_ms: int | None) -> int | None:
+    """Index of the packet that raises an alert (m17_3), or None. Same rule as `episodes`: change >= RULE_DEG.
+    since_ms: window_end of the packet just stored (only it and later ones can raise). handled_ms: newest window_end when
+    the previous alert of the session was acknowledged, None when there was none; a new alert then needs a packet below
+    the rule after it, so an acknowledged slide that goes on does not alert again at every packet."""
+    armed = handled_ms is None
+    for i, ((t, _), c) in enumerate(zip(packets, change)):
+        if handled_ms is not None and t <= handled_ms:
+            continue
+        if c is None or c < RULE_DEG:
+            armed = True
+        elif armed and t >= since_ms:
+            return i
+    return None
