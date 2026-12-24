@@ -35,8 +35,21 @@ export const LAB = {
   radio: "Nhận qua LoRa",
   replay: "Phát lại dữ liệu đo ngày",
   rule:
-    "Đang dịch chuyển nhanh = độ nghiêng đổi ít nhất 0,3° trong 20 s. Ngưỡng chọn từ 2 lần đo, mới thử ngoài mẫu " +
-    "trên 1 lần.",
+    "Báo khi độ nghiêng đổi ít nhất 0,3° trong 20 s. Ngưỡng chọn từ 2 lần đo, thử trên 5 lần sau đó. Chưa phân biệt " +
+    "được đất trượt với rung do bắt đầu tưới.",
+  // m17_3: the test alert of the lab node
+  alert: (deg: string, clock: string, packet: number, replay: boolean) =>
+    `Cảnh báo thử nghiệm${replay ? " (phát lại dữ liệu đo)" : ""}: đất trong máng dịch chuyển nhanh. ` +
+    `Góc đổi ${deg}° trong 20 s, lúc ${clock} (gói ${packet}).`,
+  lost: "Đã mất tín hiệu từ nút",
+  ack: "Xác nhận",
+  ackFailed: "Chưa xác nhận được, cảnh báo vẫn còn. Bấm lại để thử.",
+  soundOn: "Bật âm báo",
+  soundOff: "Tắt âm báo",
+  modes: { LIVE: "trực tiếp", REPLAY: "phát lại" },
+  messages: {
+    OFF: "tắt", PENDING: "đang gửi", DRY_RUN: "thử, không gửi", SENT: "đã gửi", FAILED: "lỗi", INTERRUPTED: "bị ngắt",
+  },
   moisture: "Độ ẩm tương đối theo hiệu chỉnh hai điểm của Anh Nhật, không phải độ ẩm thể tích.",
   mismatch:
     "Độ ẩm nút gửi khác độ ẩm tính từ ADC hơn 0,5 điểm %: nút đang chạy bản firmware có bảng hiệu chỉnh khác. Đồ thị " +

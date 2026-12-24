@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useLabSession, useLabSessions, type LabSession } from "@/api/lab"
+import { LabAlertTable, LabHeader } from "@/components/LabAlerts"
 import { LabChart } from "@/components/LabChart"
 import { fmt } from "@/lib/format"
 import { LAB } from "@/lib/labels"
@@ -8,7 +9,7 @@ import { vn, vnClock } from "@/lib/time"
 const sourceText = (s: LabSession) =>
   s.transmission === "RADIO" ? LAB.radio : `${LAB.replay} ${vn(s.first_ts_utc).split(" ")[0]}`
 
-/** m17_2: the real lab node, live or replayed. Not part of the warning chain: no level, no message. */
+/** m17_2: the real lab node, live or replayed. m17_3: its own test alerts. Not part of the warning chain: no level. */
 export function LabPage() {
   const [chosen, setChosen] = useState<number>()
   const sessions = useLabSessions()
@@ -74,11 +75,12 @@ export function LabPage() {
             </dl>
             {s.moisture_mismatch && <p className="text-sm text-amber-900">{LAB.mismatch}</p>}
             <LabChart s={s} />
+            <LabAlertTable />
             <h2 className="text-base font-semibold">Các đợt dịch chuyển nhanh</h2>
             {s.episodes.length === 0 ? (
               <p className="text-sm text-muted-foreground">Chưa có đợt nào trong phiên này.</p>
             ) : (
-              <table className="w-full max-w-xl border-collapse text-left text-sm">
+              <table aria-label="Các đợt dịch chuyển nhanh" className="w-full max-w-xl border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b text-xs text-muted-foreground">
                     <th className="py-2 pr-3 font-medium">gói đầu</th>
@@ -108,7 +110,7 @@ export function LabPage() {
   }
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-xl font-semibold">Nút thật</h1>
+      <LabHeader />
       {body}
     </section>
   )

@@ -1,6 +1,6 @@
 // m17_2: the lab node service (lews.lab, port 8700), apart from the operator API: types.ts is generated from
 // openapi.json of lews.api and does not know it. Same origin: Vite (dev) and nginx proxy /lab-api.
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import axios from "axios"
 
 export interface LabSession {
@@ -29,9 +29,23 @@ export interface LabSessionDetail extends LabSession {
   tilt_change: (number | null)[]
   dynamic_rms_g: number[]
 }
+/** m17_3: raised by the tilt rule, held until somebody acknowledges it. */
+export interface LabAlert {
+  alert_id: number
+  session_id: number
+  node_id: string
+  mode: "LIVE" | "REPLAY"
+  packet_seq: number
+  change_deg: number
+  message_status: "OFF" | "PENDING" | "DRY_RUN" | "SENT" | "FAILED" | "INTERRUPTED"
+  ts_utc: string
+  raised_at: string
+  acked_at: string | null
+}
 
 const labApi = axios.create({ baseURL: "/lab-api", timeout: 10_000 })
-const live = { refetchInterval: 2_000, refetchIntervalInBackground: false, retry: 1 } as const
+// networkMode: the service may run on this machine, so a laptop without a network must still ask it.
+const live = { refetchInterval: 2_000, refetchIntervalInBackground: false, retry: 1, networkMode: "always" } as const
 
 export const useLabSessions = () =>
   useQuery({ queryKey: ["lab", "sessions"], queryFn: () => labApi.get<LabSession[]>("/sessions").then((r) => r.data), ...live })
@@ -42,3 +56,20 @@ export const useLabSession = (id: number | undefined) =>
     enabled: id != null,
     ...live,
   })
+
+// shortcut: Chrome may slow a tab hidden for more than 5 min to one request a minute; a Web Worker timer if that matters.
+export const useLabAlerts = () =>
+  useQuery({
+    queryKey: ["lab", "alerts"],
+    queryFn: () => labApi.get<LabAlert[]>("/alerts").then((r) => r.data),
+    ...live,
+    refetchIntervalInBackground: true, // the sound must start in a hidden tab too
+  })
+export function useAckAlert() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => labApi.post(`/alerts/${id}/ack`),
+    networkMode: "always",
+    onSuccess: () => client.invalidateQueries({ queryKey: ["lab", "alerts"] }),
+  })
+}
