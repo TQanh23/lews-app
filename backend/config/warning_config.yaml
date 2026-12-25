@@ -39,6 +39,15 @@ warning_engine:
       action: "Hiển thị mức SPATIAL_UNKNOWN trên dashboard thử nghiệm (không có lớp lsa2_8 tại vị trí)"
       color: "#BDC3C7"
 
+  # m17_5: the level of a node in the live loop, from its own sensors (lews/fusion/warning/sensor_level.py). The LSA class
+  # is not an input; the area alert of the week is config/area_alert.yaml. Temporal classes: fusion_rules below.
+  sensor_levels:
+    Low: "NORMAL"
+    Medium: "WARNING"
+    High: "DANGER"
+    UNKNOWN: "NODE_DEGRADED"
+
+  # m15_1 to m17_3: fusion with the LSA class. Not used by the live loop since m17_5; the m16_1 pack was computed with it.
   fusion_rules:
     description: "2D decision matrix combining spatial susceptibility (LSA v2, lsa2_8 classes) and the node temporal class (W1, W3)"
     implementation: "src/fusion/spatial_temporal/matrix_fusion.py fuse()"

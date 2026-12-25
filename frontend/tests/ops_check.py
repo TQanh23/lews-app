@@ -121,7 +121,7 @@ def overview_values(at, st) -> dict:
     from lews_ui import ops
     lv = data.levels()
     frames = [e.value for e in at.dataframe if "nút" in e.value.columns and "mức" in e.value.columns
-              and "lớp nhạy cảm" in e.value.columns]
+              and "thời điểm dữ liệu (giờ VN)" in e.value.columns]
     if not frames:
         return {"ok": False, "reason": "no node table"}
     tab = frames[0].set_index("nút")

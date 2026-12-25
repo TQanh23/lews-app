@@ -188,7 +188,7 @@ def batch_now(store, run_id: int) -> pd.DataFrame:
     frozen = np.array([np.nan if v is None else float(v) for v in r["rain_mm"]], dtype=float)[:last + 1]
     src, _ = now.build(run["params"], run["t0_utc"], frozen)
     envs = [e for b, e in zip(src.bins, src.envelopes) if b <= last]
-    nf = core.process(src.params, src.node_id, src.t0, src.spatial["class"], src.rain_provenance, envs,
+    nf = core.process(src.params, src.node_id, src.t0, src.rain_provenance, envs,
                       src.rain_mm, last)
     return nf
 

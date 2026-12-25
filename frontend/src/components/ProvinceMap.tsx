@@ -17,7 +17,7 @@ import {
 import type { LevelInfo, MapInfo, Node } from "@/api/client"
 import { useDistricts, useMapInfo } from "@/api/hooks"
 import { fmt } from "@/lib/format"
-import { SUSC } from "@/lib/labels"
+import { AREA, SUSC } from "@/lib/labels"
 import { vn } from "@/lib/time"
 
 interface DistrictProps {
@@ -53,12 +53,15 @@ function labelIcon(name: string) {
   return L.divIcon({ className: "", html: el, iconSize: [110, 18], iconAnchor: [55, 9] })
 }
 
-function DistrictTooltip({ p }: { p: DistrictProps }) {
+const ALERTED = "#1D4ED8" // not a colour of the LSA classes or the levels
+
+function DistrictTooltip({ p, alerted }: { p: DistrictProps; alerted: boolean }) {
   return (
     <div className="text-xs leading-snug">
       <div>
         <strong>{p.name_vn}</strong> (huyện cũ)
       </div>
+      {alerted && <strong>{AREA.mapTooltip}</strong>}
       <div>Diện tích hợp lệ: {fmt(p.valid_area_km2, 0)} km²</div>
       <div>Trong 10 % điểm cao nhất tỉnh (High): {fmt(100 * p.share_top10, 1)} %</div>
       <div>Trong 20 % điểm cao nhất (High + Medium): {fmt(100 * p.share_top20, 1)} %</div>
@@ -87,12 +90,15 @@ export function ProvinceMap({
   height,
   fit,
   legendOpen = false,
+  alerted = [],
 }: {
   nodes: Node[]
   levels: Record<string, LevelInfo>
   height: number
   fit?: [[number, number], [number, number]]
   legendOpen?: boolean
+  /** former districts of the area alert (m17_5) */
+  alerted?: string[]
 }) {
   const info = useMapInfo().data
   const districts = useDistricts().data
@@ -139,21 +145,25 @@ export function ProvinceMap({
         </LayersControl.Overlay>
         <LayersControl.Overlay checked name="Ranh giới huyện cũ">
           <LayerGroup>
-            {districtItems.map((item) => (
+            {districtItems.map((item) => {
+              const on = alerted.includes(item.props.name_vn)
+              const weight = on ? 4 : 1.5
+              return (
               <GeoJSON
                 key={item.key}
                 data={item.feature}
-                style={{ color: "#222222", weight: 1.5, fill: true, fillOpacity: 0 }}
+                style={{ color: on ? ALERTED : "#222222", weight, fill: true, fillColor: ALERTED, fillOpacity: on ? 0.15 : 0 }}
                 eventHandlers={{
-                  mouseover: (e) => (e.target as L.GeoJSON).setStyle({ weight: 3 }),
-                  mouseout: (e) => (e.target as L.GeoJSON).setStyle({ weight: 1.5 }),
+                  mouseover: (e) => (e.target as L.GeoJSON).setStyle({ weight: weight + 1.5 }),
+                  mouseout: (e) => (e.target as L.GeoJSON).setStyle({ weight }),
                 }}
               >
                 <Tooltip sticky>
-                  <DistrictTooltip p={item.props} />
+                  <DistrictTooltip p={item.props} alerted={on} />
                 </Tooltip>
               </GeoJSON>
-            ))}
+              )
+            })}
             {districtItems.map(
               (item) =>
                 item.icon && (
@@ -181,13 +191,12 @@ export function ProvinceMap({
                     radius={8}
                     pathOptions={{ color: "#000000", weight: 2, fill: true, fillColor, fillOpacity: 1 }}
                   >
-                    <Tooltip>{`${n.node_id}: lớp ${n.spatial_class ?? "–"} · mức ${lev ?? "–"}`}</Tooltip>
+                    <Tooltip>{`${n.node_id}: mức ${lev ?? "–"}`}</Tooltip>
                     <Popup>
                       <div className="text-xs leading-snug">
                         <div>
                           <strong>{n.node_id}</strong>
                         </div>
-                        <div>Lớp nhạy cảm: {n.spatial_class ?? "–"}</div>
                         <div>
                           Mức: <strong>{lev ?? "–"}</strong>
                         </div>

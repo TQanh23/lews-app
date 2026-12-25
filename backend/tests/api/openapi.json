@@ -156,6 +156,151 @@
         "title": "AlertPage",
         "type": "object"
       },
+      "Area": {
+        "properties": {
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AreaBulletin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AreaBulletin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "now",
+          "replay"
+        ],
+        "title": "Area",
+        "type": "object"
+      },
+      "AreaBulletin": {
+        "description": "Area alert of the week (m17_5): lsa2_8 class High x forecast rain. Illustrative, not validated.",
+        "properties": {
+          "districts": {
+            "items": {
+              "$ref": "#/components/schemas/AreaDistrict"
+            },
+            "title": "Districts",
+            "type": "array"
+          },
+          "issued_utc": {
+            "format": "date-time",
+            "title": "Issued Utc",
+            "type": "string"
+          },
+          "made_wall": {
+            "format": "date-time",
+            "title": "Made Wall",
+            "type": "string"
+          },
+          "r_mm": {
+            "title": "R Mm",
+            "type": "number"
+          },
+          "rain_provenance": {
+            "title": "Rain Provenance",
+            "type": "string"
+          },
+          "rain_window_h": {
+            "title": "Rain Window H",
+            "type": "integer"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "until_utc": {
+            "format": "date-time",
+            "title": "Until Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issued_utc",
+          "made_wall",
+          "until_utc",
+          "stale",
+          "r_mm",
+          "rain_window_h",
+          "rain_provenance",
+          "districts"
+        ],
+        "title": "AreaBulletin",
+        "type": "object"
+      },
+      "AreaDistrict": {
+        "properties": {
+          "alert": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert"
+          },
+          "alert_km2": {
+            "title": "Alert Km2",
+            "type": "number"
+          },
+          "first_over_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Over Utc"
+          },
+          "high_km2": {
+            "title": "High Km2",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "r72_max_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R72 Max Mm"
+          }
+        },
+        "required": [
+          "name",
+          "alert",
+          "high_km2",
+          "alert_km2",
+          "r72_max_mm",
+          "first_over_utc"
+        ],
+        "title": "AreaDistrict",
+        "type": "object"
+      },
       "Facets": {
         "properties": {
           "nodes": {
@@ -377,13 +522,6 @@
             "title": "Levels",
             "type": "array"
           },
-          "matrix": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Matrix",
-            "type": "object"
-          },
           "notify": {
             "additionalProperties": {
               "anyOf": [
@@ -404,6 +542,13 @@
             "title": "Notify",
             "type": "object"
           },
+          "sensor_levels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Sensor Levels",
+            "type": "object"
+          },
           "wsr": {
             "additionalProperties": {
               "anyOf": [
@@ -421,7 +566,7 @@
         },
         "required": [
           "levels",
-          "matrix",
+          "sensor_levels",
           "wsr",
           "notify"
         ],
@@ -1153,6 +1298,24 @@
           }
         },
         "summary": "Alerts"
+      }
+    },
+    "/api/area": {
+      "get": {
+        "operationId": "area_api_area_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Area"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Area"
       }
     },
     "/api/health": {

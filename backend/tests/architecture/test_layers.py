@@ -15,24 +15,27 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "backend" / "lews"
 UI = ROOT / "frontend" / "lews_ui"
-BACKEND = {"iot", "temporal", "fusion", "engine", "notify", "db", "live", "ai", "packs", "api", "lab"}
+BACKEND = {"iot", "temporal", "fusion", "engine", "notify", "db", "live", "ai", "packs", "api", "lab", "area"}
 
 # layer -> layers it must not import (m16_15 plan section 1; sys_split2: dashboard = packs + ui)
 FORBIDDEN = {
-    "iot": {"lab", "api", "temporal", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "temporal": {"lab", "api", "iot", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "fusion": {"lab", "api", "live", "notify", "db", "packs", "ui", "ai", "engine"},
-    "engine": {"lab", "api", "live", "notify", "db", "packs", "ui", "ai"},
-    "notify": {"lab", "api", "iot", "temporal", "fusion", "live", "db", "packs", "ui", "ai", "engine"},
-    "db": {"lab", "api", "iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # load.py verifies and loads packs
-    "packs": {"lab", "api", "iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # repository reads db
-    "live": {"lab", "api", "ui", "packs", "db", "ai"},
-    "ai": {"lab", "api", "fusion", "notify", "db", "packs", "ui", "engine"},  # m16_14 (service AI)
-    "ui": {"lab"},  # top layer: reads every layer but lab (its own limits: frontend/tests/ops_check.py)
+    "iot": {"area", "lab", "api", "temporal", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
+    "temporal": {"area", "lab", "api", "iot", "fusion", "live", "notify", "db", "packs", "ui", "ai", "engine"},
+    "fusion": {"area", "lab", "api", "live", "notify", "db", "packs", "ui", "ai", "engine"},
+    "engine": {"area", "lab", "api", "live", "notify", "db", "packs", "ui", "ai"},
+    "notify": {"area", "lab", "api", "iot", "temporal", "fusion", "live", "db", "packs", "ui", "ai", "engine"},
+    "db": {"area", "lab", "api", "iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # load.py verifies and loads packs
+    "packs": {"area", "lab", "api", "iot", "temporal", "fusion", "live", "notify", "ui", "ai", "engine"},  # repository reads db
+    "live": {"area", "lab", "api", "ui", "packs", "db", "ai"},
+    "ai": {"area", "lab", "api", "fusion", "notify", "db", "packs", "ui", "engine"},  # m16_14 (service AI)
+    "ui": {"area", "lab"},  # top layer: reads every layer but lab (its own limits: frontend/tests/ops_check.py)
     # m17_1: read-only API of the React app; live = only lews.live.store, checked in backend/tests/api/test_readonly.py
     "api": {"lab", "iot", "temporal", "fusion", "engine", "notify", "ai", "ui"},
     # m17_2: the real lab node, apart from the simulated chain in both directions (only store -> db.migrate, KNOWN)
-    "lab": {"iot", "temporal", "fusion", "engine", "notify", "db", "live", "ai", "packs", "api", "ui"},
+    "lab": {"area", "iot", "temporal", "fusion", "engine", "notify", "db", "live", "ai", "packs", "api", "ui"},
+    # m17_5: area alert of the week = lsa2_8 x forecast rain, apart from the sensors in both directions; only the API
+    # reads its bulletin
+    "area": {"lab", "api", "iot", "temporal", "engine", "notify", "db", "live", "ai", "ui"},
 }
 
 # (file, imported module) -> reason. Gỡ dần; xem docs/kien_truc.md "Chỗ rối".
@@ -88,6 +91,13 @@ def test_layer_rules():
         if dst_pkg in FORBIDDEN.get(src_pkg, set()) and (rel, mod) not in KNOWN:
             bad.append(f"{rel} imports {mod} ({src_pkg} -> {dst_pkg} bị cấm)")
     assert not bad, "\n".join(bad)
+
+
+def test_area_and_sensors_share_only_the_lsa_raster():
+    """m17_5 S1: lews.area takes the lsa2_8 reader from fusion and nothing of the node levels; the API reads its files only."""
+    seen = {(package_of_file(r), m) for r, m in IMPORTS}
+    assert {m for p, m in seen if p == "area" and m.startswith("lews.fusion")} == {"lews.fusion.spatial_temporal.spatial_lookup"}
+    assert {m for p, m in seen if p != "area" and m.startswith("lews.area")} == {"lews.area.bulletin"}
 
 
 @pytest.mark.parametrize("key", sorted(KNOWN))

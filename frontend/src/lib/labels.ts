@@ -55,9 +55,62 @@ export const LAB = {
     "Độ ẩm nút gửi khác độ ẩm tính từ ADC hơn 0,5 điểm %: nút đang chạy bản firmware có bảng hiệu chỉnh khác. Đồ thị " +
     "vẽ giá trị tính từ ADC.",
   empty: "Dịch vụ đã bật, chưa nhận gói tin nào.",
+  // m17_5: its row among the sensor alerts
+  name: "Nút thật",
+  real: "nút thật",
+  open: "Cảnh báo thử nghiệm, chờ xác nhận",
+  short: "Cảnh báo thử nghiệm",
   off: "Dịch vụ nút thí nghiệm chưa bật",
   offHelp: "Các trang khác không phụ thuộc dịch vụ này. Bật bằng Docker (không dùng Docker: xem README):",
   offCommand: "docker compose --profile lab up -d",
+} as const
+
+// m17_5: the two alerts, each on its own (not in lews_ui: Streamlit shows the sensor one only).
+export const AREA = {
+  title: "Khu vực có thể sạt trong 7 ngày tới",
+  badge: "Minh họa, chưa kiểm chứng",
+  choice: "Tuần",
+  now: "7 ngày tới, mưa dự báo",
+  replay: "Phát lại một tuần đã qua",
+  replayNote:
+    "Đang phát lại một tuần đã qua để minh họa. Mưa lấy từ kho lưu trữ, ghép từ những giờ đầu của mỗi lần chạy mô hình " +
+    "thời tiết, nên không cho biết dự báo trước 7 ngày đúng tới đâu.",
+  some: (n: number, all: number) => `${n} / ${all} huyện cũ được báo.`,
+  none: (mm: string, h: number) =>
+    `chưa huyện nào có mưa dự báo tới ${mm} mm trong ${h} giờ ở vùng nhạy cảm cao. Điều này không có nghĩa là an toàn.`,
+  unknown: (n: number) => `${n} huyện thiếu dữ liệu mưa, chưa kết luận được.`,
+  columns: (h: number) => ["huyện cũ", "cảnh báo tuần", `mưa ${h} h lớn nhất (mm)`, "vượt ngưỡng từ (giờ VN)", "km² nhạy cảm cao: trong vùng mưa / cả huyện"],
+  yes: "có thể sạt",
+  no: "chưa báo",
+  missing: "thiếu dữ liệu",
+  empty: "Chưa có bản tin tuần nào: dịch vụ mưa dự báo chưa chạy hoặc chưa lấy được dữ liệu. Chưa thể nói khu vực nào có hay không có nguy cơ.",
+  failed: "Không tải được bản tin tuần.",
+  stale: (t: string) => `Bản tin này lấy lúc ${t} và chưa cập nhật được, số liệu có thể đã cũ.`,
+  rule: (mm: string, h: number) =>
+    `Báo khi nơi thuộc lớp nhạy cảm cao của LSA (10 % điểm cao nhất tỉnh) có mưa từ ${mm} mm trong ${h} giờ, tính cả mưa vừa rơi. ` +
+    "Mưa: Open-Meteo, sản phẩm của mô hình thời tiết (WEATHER_MODEL), lưới 0,1°.",
+  limits:
+    "Ngưỡng mưa mượn từ luật của sensor, chưa có số liệu sạt lở theo tuần để kiểm chứng. Nơi ngoài lớp nhạy cảm cao vẫn có " +
+    "thể sạt. Không phải dự báo chính thức và không gửi tin nhắn.",
+  legend: "Viền xanh đậm: huyện được báo trong tuần.",
+  mapTooltip: "Có thể sạt trong tuần (minh họa)",
+} as const
+export const SENSOR = {
+  title: "Cảnh báo sensor",
+  intro:
+    "Mỗi nút tự báo theo số đo của chính nó, không dùng bản đồ nhạy cảm. Nút thật có luật và trạng thái riêng, không có mức " +
+    "NORMAL đến DANGER.",
+  why: {
+    NORMAL: "Không luật nào bật",
+    WARNING: "Đất gần mức ẩm nhất 30 ngày và mưa 72 h lớn (WSR)",
+    DANGER: "Nút nghiêng bất thường (W3)",
+    NODE_DEGRADED: "Cảm biến không đủ tin cậy, chưa kết luận được",
+    ADVISORY: "Mức cũ, tính khi còn ghép với bản đồ",
+    WATCH: "Mức cũ, tính khi còn ghép với bản đồ",
+    SPATIAL_UNKNOWN: "Mức cũ, tính khi còn ghép với bản đồ",
+  } as Record<string, string>,
+  alertsNote: "Trang này chỉ có cảnh báo sensor. Cảnh báo khu vực trong tuần nằm ở trang Tổng quan và không gửi tin.",
+  labAlerts: "Cảnh báo của nút thật",
 } as const
 
 export const SOURCE_LINES = {
@@ -116,7 +169,7 @@ export const DISTRICT_NOTE = "Ranh giới huyện cũ theo GAUL 2015, gần đú
 export const ABOUT = {
   headings: {
     what: "Hệ thống làm gì",
-    levels: "Năm mức và hai trạng thái đặc biệt",
+    levels: "Mức của nút",
     notify: "Quy tắc gửi tin",
     params: "Tham số luật",
     sources: "Nguồn dữ liệu",
@@ -124,36 +177,31 @@ export const ABOUT = {
   },
   what:
     "Mỗi nút đo độ ẩm đất ở 20, 40, 60 cm và độ nghiêng, gửi một gói tin mỗi 10 phút qua gateway LoRa. " +
-    "Máy chủ nhận gói, kiểm tra chất lượng (QC) và sức khoẻ cảm biến, chạy hai luật thời gian rồi ghép với " +
-    "lớp nhạy cảm của vị trí nút thành một trong năm mức. Khi mức lên WARNING trở lên, hệ thống gửi tin " +
-    "thử nghiệm cho người vận hành.",
+    "Máy chủ nhận gói, kiểm tra chất lượng (QC) và sức khoẻ cảm biến, chạy hai luật thời gian và ra mức cho " +
+    "từng nút, không dùng bản đồ nhạy cảm. Khi mức lên WARNING trở lên, hệ thống gửi tin thử nghiệm cho " +
+    "người vận hành.",
   diagram: {
     node: "Nút cảm biến\nSIMULATED_SENSOR",
     gateway: "Gateway LoRa\npayload v2",
     qc: "QC + sức khoẻ\ncảm biến",
     rain: "Mưa 10 phút\nGPM 2017",
     temporal: "WSR (độ ẩm 60 cm + mưa 72 h)\nW3 (nghiêng)",
-    spatial: "Lớp nhạy cảm\nLSA v2 (lsa2_8)",
-    fusion: "Ghép mức\nma trận 3 × 3",
+    level: "Mức của\ntừng nút",
     operator: "Tin cho\nngười vận hành",
     ui: "Giao diện này",
   },
   order: [
-    ["Thứ tự quyết định: cảm biến không đủ tin cậy → ", false],
+    ["Cảm biến không đủ tin cậy thì luôn là ", false],
     ["NODE_DEGRADED", true],
-    [" (không bao giờ kết luận NORMAL); vị trí ngoài bản đồ → ", false],
-    ["SPATIAL_UNKNOWN", true],
-    ["; còn lại theo bảng dưới; nghiêng W3 bật → ít nhất ", false],
-    ["WARNING", true],
-    [".", false],
+    [", không bao giờ kết luận NORMAL. Các mức ADVISORY, WATCH và SPATIAL_UNKNOWN chỉ còn trong dữ liệu cũ, tính khi mức còn ghép với bản đồ nhạy cảm.", false],
   ] as const,
-  temp: { Low: "Low: không luật nào bật", Medium: "Medium: WSR bật", High: "High: nghiêng W3 bật" },
-  matrixHeader: "lớp nhạy cảm \\ luật thời gian",
-  matrixSource: [
+  temp: { Low: "Không luật nào bật", Medium: "WSR bật (độ ẩm 60 cm và mưa 72 h)", High: "W3 bật (nghiêng)", UNKNOWN: "Cảm biến không đủ tin cậy" },
+  levelHeaders: ["sensor", "mức"] as const,
+  levelSource: [
     ["Nguồn: ", false],
     ["backend/config/warning_config.yaml", true],
-    [" (fusion_rules.matrix), ", false],
-    ["backend/lews/fusion/spatial_temporal/matrix_fusion.py", true],
+    [" (sensor_levels), ", false],
+    ["backend/lews/fusion/warning/sensor_level.py", true],
     [".", false],
   ] as const,
   ruleHeaders: ["quy tắc", "giá trị"] as const,

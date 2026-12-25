@@ -2,7 +2,8 @@
 lews-system). The lines of lews-system src/dashboard/sim_runner.run_simulation (tag pre-split-2026-12-17) that lead to
 its "states" frame, copied unchanged; the rest of run_simulation (sensor/truth exports, summary, sources table) serves
 the dev app's Mô phỏng page and stays there. src/live/check.py compares the live loop with this (m16_12 G1); gate G5
-of sys_split2 checks run_states(p) == sim_runner.run_simulation(p)["states"] cell for cell.
+of sys_split2 checked run_states(p) == sim_runner.run_simulation(p)["states"] cell for cell; since m17_5 column `level`
+differs by design (sensors only, no LSA class).
 """
 import pandas as pd
 
@@ -27,6 +28,6 @@ def run_states(params: dict) -> pd.DataFrame:
     sp = spatial_class(p)
     # m16_15 R2: the chain shared with src.live.core.process (pipeline -> states -> node frame -> level)
     nf, st, pr = reservoir.process(to_envelopes(node, 1), sim_registry([node]), node.node_id, index, rain, rain_prov,
-                                   p, sp["class"])
+                                   p)
     nf["spatial_class"] = sp["class"]
     return nf

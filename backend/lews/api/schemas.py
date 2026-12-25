@@ -124,6 +124,32 @@ class AlertPage(BaseModel):
     facets: Facets | None  # only on the first page (no cursor)
 
 
+class AreaDistrict(BaseModel):
+    name: str
+    alert: bool | None  # None: rain missing for a part of the district, so it cannot be told
+    high_km2: float
+    alert_km2: float
+    r72_max_mm: float | None
+    first_over_utc: datetime | None
+
+
+class AreaBulletin(BaseModel):
+    """Area alert of the week (m17_5): lsa2_8 class High x forecast rain. Illustrative, not validated."""
+    issued_utc: datetime
+    made_wall: datetime
+    until_utc: datetime
+    stale: bool  # older than stale_after_h; always false for a replay
+    r_mm: float
+    rain_window_h: int
+    rain_provenance: str
+    districts: list[AreaDistrict]
+
+
+class Area(BaseModel):
+    now: AreaBulletin | None  # None: no bulletin yet, which says nothing about the areas
+    replay: AreaBulletin | None  # a past week, for the demo
+
+
 class LevelInfo(BaseModel):
     code: str
     name: str
@@ -133,7 +159,7 @@ class LevelInfo(BaseModel):
 
 class Meta(BaseModel):
     levels: list[LevelInfo]  # warning_config.yaml order
-    matrix: dict[str, str]  # "<spatial>_<temporal>" -> level
+    sensor_levels: dict[str, str]  # temporal class of the sensors -> level (m17_5: no LSA class)
     wsr: dict[str, float | None]  # kappa, r_mm
     notify: dict[str, str | int | float | bool]  # min_level, cooldown_h, notify_degraded, max_messages_per_run
 
