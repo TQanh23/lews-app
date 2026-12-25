@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/area": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Area */
+        get: operations["area_api_area_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -227,6 +244,57 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Area */
+        Area: {
+            now: components["schemas"]["AreaBulletin"] | null;
+            replay: components["schemas"]["AreaBulletin"] | null;
+        };
+        /**
+         * AreaBulletin
+         * @description Area alert of the week (m17_5): lsa2_8 class High x forecast rain. Illustrative, not validated.
+         */
+        AreaBulletin: {
+            /** Districts */
+            districts: components["schemas"]["AreaDistrict"][];
+            /**
+             * Issued Utc
+             * Format: date-time
+             */
+            issued_utc: string;
+            /**
+             * Made Wall
+             * Format: date-time
+             */
+            made_wall: string;
+            /** R Mm */
+            r_mm: number;
+            /** Rain Provenance */
+            rain_provenance: string;
+            /** Rain Window H */
+            rain_window_h: number;
+            /** Stale */
+            stale: boolean;
+            /**
+             * Until Utc
+             * Format: date-time
+             */
+            until_utc: string;
+        };
+        /** AreaDistrict */
+        AreaDistrict: {
+            /** Alert */
+            alert: boolean | null;
+            /** Alert Km2 */
+            alert_km2: number;
+            /** First Over Utc */
+            first_over_utc: string | null;
+            /** High Km2 */
+            high_km2: number;
+            /** Name */
+            name: string;
+            /** R72 Max Mm */
+            r72_max_mm: number | null;
+        };
         /** Facets */
         Facets: {
             /** Nodes */
@@ -301,13 +369,13 @@ export interface components {
         Meta: {
             /** Levels */
             levels: components["schemas"]["LevelInfo"][];
-            /** Matrix */
-            matrix: {
-                [key: string]: string;
-            };
             /** Notify */
             notify: {
                 [key: string]: string | number | boolean;
+            };
+            /** Sensor Levels */
+            sensor_levels: {
+                [key: string]: string;
             };
             /** Wsr */
             wsr: {
@@ -523,6 +591,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    area_api_area_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Area"];
                 };
             };
         };

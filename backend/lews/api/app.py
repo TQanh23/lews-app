@@ -2,6 +2,7 @@
 
 GET /api/health  200 {status OK, db} or 503 {status DB_DOWN}
 GET /api/status  the status bar of every page: LIVE / PAUSED / DOWN, heartbeats, mode, data time and lag
+GET /api/area    m17_5: the area alert of the week (files of lews.area, no database)
 GET /api/nodes   one row per node: newest run, last processed bin, packets received / lost, last alert, map position
 Database: LEWS_LIVE_DB_URL > LEWS_DB_URL > the SQLite file of m16_12 (lews.live.store.live_url), opened read only
 (PostgreSQL default_transaction_read_only + statement_timeout; SQLite mode=ro). Never calls Store.ensure_schema (it
@@ -113,6 +114,10 @@ def create_app(url: str | None = None) -> FastAPI:
         node_ids = [s.strip() for s in node_id.split(",") if s.strip()] if node_id else None  # m17_1: Thông báo multiselect
         return queries.alerts(store(), node_ids=node_ids, run_id=run_id, statuses=statuses,
                               include_backfill=include_backfill, limit=limit, cur=cur)
+
+    @app.get("/api/area", response_model=schemas.Area)
+    def area():
+        return queries.area()
 
     @app.get("/api/meta", response_model=schemas.Meta)
     def meta(response: Response):

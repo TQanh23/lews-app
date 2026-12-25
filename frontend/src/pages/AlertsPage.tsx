@@ -1,9 +1,10 @@
 import { Fragment, useState } from "react"
 import { useAlertFacets, useAlertFeed, useMeta } from "@/api/hooks"
 import { AlertTable } from "@/components/AlertTable"
+import { LabAlertBar, LabAlertTable } from "@/components/LabAlerts"
 import { MultiSelect } from "@/components/MultiSelect"
 import { SourceLines } from "@/components/SourceLines"
-import { ALERT_RULE, ALERT_VI, ALERTS_TEXT } from "@/lib/labels"
+import { ALERT_RULE, ALERT_VI, ALERTS_TEXT, SENSOR } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
 export function AlertsPage() {
@@ -26,6 +27,8 @@ export function AlertsPage() {
   return (
     <section className="flex flex-col gap-3">
       <h1 className="text-xl font-semibold">Thông báo</h1>
+      <LabAlertBar />
+      <p className="text-sm">{SENSOR.alertsNote}</p>
       <p className="text-xs text-muted-foreground">
         {ALERT_RULE(minLevel, cooldownH).map(([text, bold], i) =>
           bold ? <strong key={i}>{text}</strong> : <Fragment key={i}>{text}</Fragment>,
@@ -89,6 +92,8 @@ export function AlertsPage() {
           )}
         </div>
       )}
+
+      <LabAlertTable title={SENSOR.labAlerts} />
 
       <SourceLines />
     </section>

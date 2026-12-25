@@ -4,7 +4,8 @@ artifacts/decisions/m16_15_plan.md section 2).
 Moved unchanged from src/dashboard/sim_runner.py (m16_6), which re-exports every name, so the page, the tests and the
 gate scripts keep calling sim_runner.*. process() is the one copy of the steps that sim_runner.run_simulation (batch)
 and lews.live.core.process (live prefix) both ran: run_pipeline (QC, health) -> node_temporal_states (W1, W3, WSR) ->
-node_frame -> fuse. Pure functions over the config files and the lsa2_8 rasters; no database, no Streamlit.
+node_frame -> sensor_level (m17_5; fuse() before it). Pure functions over the config files and the lsa2_8 rasters;
+no database, no Streamlit.
 Simulated data (SIMULATED_SENSOR); the levels are display states of a prototype, not warnings. No operational claim.
 """
 import dataclasses
@@ -15,8 +16,8 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from lews.fusion.spatial_temporal.matrix_fusion import fuse
 from lews.fusion.warning.node_state import node_temporal_states
+from lews.fusion.warning.sensor_level import sensor_level
 from lews.iot.ingestion.contract_v2 import load_contract
 from lews.iot.pipeline import run_pipeline
 from lews.iot.quality import thresholds as thresholds_mod
@@ -158,10 +159,10 @@ def node_frame(states: pd.DataFrame, qc: pd.DataFrame, node_id: str, rain: np.nd
     return out
 
 
-def levels(states: pd.DataFrame, spatial: str) -> np.ndarray:
-    """Fused level per bin for one spatial class (m15_1 fuse_frame)."""
-    return np.array([fuse(spatial, t, w3, h) for t, w3, h in zip(
-        states["temporal_class"], states["w3_alarm"].astype(bool), states["health_ok"].astype(bool))], dtype=object)
+def levels(states: pd.DataFrame) -> np.ndarray:
+    """Level per bin from the node's own sensors (m17_5)."""
+    return np.array([sensor_level(t, h) for t, h in zip(states["temporal_class"], states["health_ok"].astype(bool))],
+                    dtype=object)
 
 
 def spatial_class(p: dict) -> dict:
@@ -173,12 +174,10 @@ def spatial_class(p: dict) -> dict:
 
 
 # ----------------------------------------------------------------------------- the shared chain (m16_15 R2)
-def process(envelopes: list, registry: dict, node_id: str, index, rain, rain_prov: str, params: dict,
-            spatial: str):
+def process(envelopes: list, registry: dict, node_id: str, index, rain, rain_prov: str, params: dict):
     """run_pipeline -> node_temporal_states -> node_frame -> level, on the envelopes received so far.
-    index: the 10-min bins to report (len(rain) == len(index)); params: checked (check_params); spatial: the node's
-    spatial class (High/Medium/Low, anything else -> UNKNOWN). Returns (node frame with level, states, pipeline
-    result). ValueError on a quarantine reason other than ALLOWED_QUARANTINE."""
+    index: the 10-min bins to report (len(rain) == len(index)); params: checked (check_params). The spatial
+    class of the node is not an input (m17_5). Returns (node frame with level, states, pipeline result). ValueError on a quarantine reason other than ALLOWED_QUARANTINE."""
     pr = run_pipeline(envelopes, load_contract(), registry, PROV_SIM, TRANSMISSION, thresholds=QC[params["qc"]])
     q = pr["quarantine"]
     reasons = sorted(set(q["reason"])) if len(q) and "reason" in q else []
@@ -189,5 +188,5 @@ def process(envelopes: list, registry: dict, node_id: str, index, rain, rain_pro
     st = node_temporal_states(pr["qc_health"], node_id, index, th["W1_rho"], th["W3_tau"], rain_mm=rain, wsr=wsr,
                               moisture_rule=params["rule"])
     nf = node_frame(st, pr["qc_health"], node_id, rain, rain_prov)
-    nf["level"] = levels(st, spatial if spatial in SPATIAL else "UNKNOWN")
+    nf["level"] = levels(st)
     return nf, st, pr

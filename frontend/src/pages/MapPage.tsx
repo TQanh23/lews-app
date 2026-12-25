@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react"
-import { useDistricts, useLevels, useMapInfo, useMeta, useNodes } from "@/api/hooks"
+import { useAreaBulletin, useDistricts, useLevels, useMapInfo, useNodes, useSensorLevels } from "@/api/hooks"
+import { AreaHeading, AreaPanel } from "@/components/AreaPanel"
 import { ProvinceMap } from "@/components/ProvinceMap"
 import { SourceLines } from "@/components/SourceLines"
 import { Swatches } from "@/components/Swatches"
-import { CLASS_RULE, DISTRICT_NOTE, NOT_WARNING, OUTSIDE_SHARE, PROVINCE, SUSC } from "@/lib/labels"
+import { alertedNames } from "@/lib/area"
+import { AREA, CLASS_RULE, DISTRICT_NOTE, NOT_WARNING, OUTSIDE_SHARE, PROVINCE, SUSC } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
 interface DistrictOption {
@@ -14,7 +16,8 @@ interface DistrictOption {
 export function MapPage() {
   const { data: nodes, isPending, isError } = useNodes()
   const levels = useLevels()
-  const meta = useMeta().data
+  const sensorLevels = useSensorLevels()
+  const area = useAreaBulletin()
   const mapInfo = useMapInfo().data
   const districts = useDistricts().data
   const [district, setDistrict] = useState<string>(PROVINCE)
@@ -38,7 +41,6 @@ export function MapPage() {
   )
 
   const classEntries = Object.entries(mapInfo?.class_colors ?? {})
-  const levelMap = classEntries.map(([k, v]) => `${k} → ${v.level ?? "–"}`).join(", ")
 
   return (
     <section className="flex flex-col gap-3">
@@ -73,7 +75,7 @@ export function MapPage() {
 
           <div className="grid gap-4 lg:grid-cols-[3fr_1fr]">
             <div className="flex flex-col gap-2">
-              <ProvinceMap nodes={nodes ?? []} levels={levels} height={560} fit={fit} legendOpen />
+              <ProvinceMap nodes={nodes ?? []} levels={levels} height={560} fit={fit} legendOpen alerted={alertedNames(area.bulletin)} />
               {mapInfo && (
                 <p className="text-xs text-muted-foreground">
                   {`Nền: ${SUSC}, lsa2_8 Yên Bái, chiếu WGS84, giảm độ phân giải ${mapInfo.downscale_factor}× (m16_1 D7); không dùng bản đồ nền trực tuyến.`}
@@ -94,15 +96,17 @@ export function MapPage() {
                   <Swatches key={k} items={[[v.color, `${k}: ${CLASS_RULE[k] ?? ""}`]]} />
                 ))}
                 <p className="mt-1 text-[0.8em] text-muted-foreground">
-                  {`${NOT_WARNING} Nhạt hơn: ngoài miền huấn luyện (${OUTSIDE_SHARE} % diện tích hợp lệ, kém tin cậy hơn). Trống: nước (hồ Thác Bà, sông Hồng) hoặc thiếu dữ liệu. Nền dùng lại màu của mức ${levelMap} (m16_1 D7) nhưng không phải mức của nút.`}
+                  {`${NOT_WARNING} Nhạt hơn: ngoài miền huấn luyện (${OUTSIDE_SHARE} % diện tích hợp lệ, kém tin cậy hơn). Trống: nước (hồ Thác Bà, sông Hồng) hoặc thiếu dữ liệu. Nền dùng lại vài màu của mức nút (m16_1 D7) nhưng không phải mức của nút.`}
                 </p>
               </div>
+
+              <p>{AREA.legend}</p>
 
               <div className="flex flex-col gap-1">
                 <div>
                   <strong>Mức của nút</strong> (vòng tròn viền đen)
                 </div>
-                {(meta?.levels ?? []).map((l) => (
+                {sensorLevels.map((l) => (
                   <Swatches key={l.code} items={[[l.color, `${l.code} (${l.name})`]]} />
                 ))}
               </div>
@@ -112,7 +116,6 @@ export function MapPage() {
                   <thead>
                     <tr className="border-b text-xs text-muted-foreground">
                       <th className="py-1.5 pr-3 font-medium">nút</th>
-                      <th className="py-1.5 pr-3 font-medium">lớp</th>
                       <th className="py-1.5 font-medium">mức</th>
                     </tr>
                   </thead>
@@ -120,7 +123,6 @@ export function MapPage() {
                     {(nodes ?? []).map((n) => (
                       <tr key={n.node_id} className="border-b">
                         <td className="py-1.5 pr-3">{n.node_id}</td>
-                        <td className="py-1.5 pr-3">{n.spatial_class ?? "–"}</td>
                         <td className="py-1.5">{n.state?.level ?? "–"}</td>
                       </tr>
                     ))}
@@ -131,6 +133,8 @@ export function MapPage() {
           </div>
         </div>
       )}
+      <AreaHeading />
+      <AreaPanel area={area} />
       <SourceLines keys={["node", "rain", "site"]} />
     </section>
   )

@@ -1,8 +1,10 @@
 import { Link } from "react-router"
 import type { LevelInfo, Node } from "@/api/client"
+import { LabNodeRow } from "./LabNodeRow"
 import { HEALTH_VI, NODE_STATUS } from "@/lib/labels"
 import { vn } from "@/lib/time"
 
+/** Every node with its own sensors: the ones of the live loop, then the real one (m17_5). */
 export function NodeTable({ nodes, levels }: { nodes: Node[]; levels: Record<string, LevelInfo> }) {
   return (
     <div className="overflow-x-auto">
@@ -10,7 +12,6 @@ export function NodeTable({ nodes, levels }: { nodes: Node[]; levels: Record<str
         <thead>
           <tr className="border-b text-xs text-muted-foreground">
             <th className="py-2 pr-3 font-medium">nút</th>
-            <th className="py-2 pr-3 font-medium">lớp nhạy cảm</th>
             <th className="py-2 pr-3 font-medium">mức</th>
             <th className="py-2 pr-3 font-medium">thời điểm dữ liệu (giờ VN)</th>
             <th className="py-2 pr-3 font-medium">trạng thái</th>
@@ -31,7 +32,6 @@ export function NodeTable({ nodes, levels }: { nodes: Node[]; levels: Record<str
                     {n.node_id}
                   </Link>
                 </td>
-                <td className="py-1.5 pr-3">{n.spatial_class ?? "–"}</td>
                 <td className="py-1.5 pr-3">{levText}</td>
                 <td className="py-1.5 pr-3">{vn(s?.ts_utc)}</td>
                 <td className="py-1.5 pr-3">{NODE_STATUS[n.run_status] ?? n.run_status}</td>
@@ -45,6 +45,7 @@ export function NodeTable({ nodes, levels }: { nodes: Node[]; levels: Record<str
               </tr>
             )
           })}
+          <LabNodeRow />
         </tbody>
       </table>
     </div>

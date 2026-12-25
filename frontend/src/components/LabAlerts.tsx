@@ -7,21 +7,19 @@ import { useAlarm } from "./useAlarm"
 
 const dateClock = (t: string | null) => (t ? `${vn(t).split(" ")[0]} ${vnClock(t)}` : "–")
 
-/** m17_3: the alerts nobody has acknowledged yet, one line each (they stay when the tilt returns or the service stops),
- *  then the title of the page and the switch of the sound. */
-export function LabHeader() {
+/** m17_3: the alerts nobody has acknowledged yet, one line each (they stay when the tilt returns or the service stops).
+ *  m17_5: also on Tổng quan and Thông báo. */
+export function LabAlertBar() {
   const { data, isError } = useLabAlerts()
   const open = (data ?? []).filter((a) => !a.acked_at)
-  const alarm = useAlarm(open.length > 0)
   const ack = useAckAlert()
   // The node is lost when its newest radio session is silent, whichever session the page shows.
   const live = open.some((a) => a.mode === "LIVE")
   const radio = useLabSessions().data?.find((s) => s.transmission === "RADIO")
   const node = useLabSession(live ? radio?.session_id : undefined).data
   const lost = isError || (live && node?.state === "OFFLINE")
+  if (open.length === 0) return null
   return (
-    <>
-      {open.length > 0 && (
         <div role="alert" className="flex flex-col gap-2 rounded-md bg-red-700 px-4 py-3 text-sm text-white">
           {open.map((a) => (
             <div key={a.alert_id} className="flex flex-wrap items-center justify-between gap-2">
@@ -34,7 +32,15 @@ export function LabHeader() {
           {lost && <span>{LAB.lost}</span>}
           {ack.isError && <span>{LAB.ackFailed}</span>}
         </div>
-      )}
+  )
+}
+
+/** The open alerts, the title of the page and the switch of the sound. */
+export function LabHeader() {
+  const alarm = useAlarm((useLabAlerts().data ?? []).some((a) => !a.acked_at))
+  return (
+    <>
+      <LabAlertBar />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Nút thật</h1>
         <Button variant="outline" onClick={alarm.toggle}>
@@ -45,16 +51,16 @@ export function LabHeader() {
   )
 }
 
-export function LabAlertTable() {
+export function LabAlertTable({ title = "Cảnh báo" }: { title?: string }) {
   const { data } = useLabAlerts()
   return (
     <>
-      <h2 className="text-base font-semibold">Cảnh báo</h2>
+      <h2 className="text-base font-semibold">{title}</h2>
       {!data?.length ? (
         <p className="text-sm text-muted-foreground">Chưa có cảnh báo nào.</p>
       ) : (
         <div className="max-h-[300px] overflow-auto">
-          <table aria-label="Cảnh báo" className="w-full border-collapse text-left text-sm">
+          <table aria-label={title} className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b text-xs text-muted-foreground">
                 <th className="py-2 pr-3 font-medium">giờ (giờ VN)</th>

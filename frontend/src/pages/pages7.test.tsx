@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 import { MemoryRouter } from "react-router"
@@ -33,17 +33,7 @@ const META: Meta = {
     { code: "WARNING", name: "Cảnh báo", color: "#E74C3C", level: 3 },
     { code: "DANGER", name: "Nguy hiểm", color: "#8E44AD", level: 4 },
   ],
-  matrix: {
-    High_Low: "ADVISORY",
-    High_Medium: "WARNING",
-    High_High: "DANGER",
-    Medium_Low: "NORMAL",
-    Medium_Medium: "WATCH",
-    Medium_High: "WARNING",
-    Low_Low: "NORMAL",
-    Low_Medium: "ADVISORY",
-    Low_High: "WARNING",
-  },
+  sensor_levels: { Low: "NORMAL", Medium: "WARNING", High: "DANGER", UNKNOWN: "NODE_DEGRADED" },
   notify: { min_level: "WARNING", cooldown_h: 6, notify_degraded: true, max_messages_per_run: 5 },
   wsr: { kappa: 0.65, r_mm: 80 },
 }
@@ -255,7 +245,7 @@ describe("step 7 pages", () => {
     else expect(document.body).toHaveTextContent("mô hình thời tiết")
   })
 
-  it("AboutPage renders matrix, WSR parameters and limit bullets", async () => {
+  it("AboutPage renders the sensor levels, WSR parameters and limit bullets", async () => {
     setupApi()
     renderAt("/gioi-thieu")
 
@@ -263,10 +253,11 @@ describe("step 7 pages", () => {
     const kappaRow = kappaCell.closest("tr")!
     expect(kappaRow).toHaveTextContent("0.65")
 
-    const highLabel = screen.getAllByText("High").find((el) => el.tagName === "TD")!
-    const highRow = highLabel.closest("tr")!
-    const highCells = highRow.querySelectorAll("td")
-    expect(highCells[3]).toHaveTextContent(META.matrix.High_High)
+    const levels = within(screen.getByRole("table", { name: ABOUT.headings.levels })).getAllByRole("row").slice(1)
+    expect(levels.map((r) => r.textContent)).toEqual([
+      "Không luật nào bậtNORMAL", "WSR bật (độ ẩm 60 cm và mưa 72 h)WARNING", "W3 bật (nghiêng)DANGER",
+      "Cảm biến không đủ tin cậyNODE_DEGRADED",
+    ])
 
     for (const bullet of ABOUT.limits) {
       expect(screen.getByText(bullet)).toBeInTheDocument()

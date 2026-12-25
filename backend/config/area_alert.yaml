@@ -1,0 +1,9 @@
+# m17_5 (lews-system artifacts/decisions/m17_5_separate_alerts_plan.md section 2): the area alert of the week = lsa2_8 class
+# High x forecast rain. Illustrative and not validated: no weekly landslide record exists to measure it against.
+area_alert:
+  grid_deg: 0.1          # about the cell size of the global weather models
+  horizon_h: 168         # rain windows that end within the next 7 days
+  rain_window_h: 72      # = temporal_detectors.WSR.rain_window_h
+  r_mm: 80               # = temporal_detectors.WSR.r_mm (m14_4), borrowed; there WSR also needs wet soil
+  stale_after_h: 12      # an older bulletin is shown as old
+  every_h: 3

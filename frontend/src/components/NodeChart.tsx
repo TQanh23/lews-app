@@ -121,7 +121,7 @@ export function NodeChart({ s, levels }: { s: States; levels: Record<string, Lev
       </div>
 
       <div>
-        <div className="text-xs font-medium">Mức ghép</div>
+        <div className="text-xs font-medium">Mức của nút</div>
         <ResponsiveContainer width="100%" height={50}>
           <LineChart data={rows} syncId="node" margin={{ top: 2, right: 8, bottom: 0, left: 0 }}>
             <XAxis {...xAxisProps} tickFormatter={vnShort} tick={{ fontSize: 11 }} />

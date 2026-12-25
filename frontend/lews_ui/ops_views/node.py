@@ -34,8 +34,7 @@ def panel():
         st.warning("Nút không còn trong danh sách.")
         return
     run = n["run"]
-    st.markdown(f"Nút `{nid}` · lớp nhạy cảm **{run['spatial_class']}** · "
-                f"{ops.NODE_STATUS.get(run['status'], run['status'])} · QC `{run['params'].get('qc', '–')}`")
+    st.markdown(f"Nút `{nid}` · {ops.NODE_STATUS.get(run['status'], run['status'])} · QC `{run['params'].get('qc', '–')}`")
     cur = n["state"]
     k = st.columns(4)
     if cur:

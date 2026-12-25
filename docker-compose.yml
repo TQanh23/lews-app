@@ -3,7 +3,7 @@
 # Run: docker compose up -d --build, then open http://127.0.0.1:8501 (operator app). Stop and delete the data:
 # docker compose down -v
 # Backend (image lews-backend, backend/Dockerfile): `loader` migrates PostgreSQL and loads the m16_1 pack (m16_4);
-# `simulator` + `worker` run the live loop (m16_12): simulated node -> QC -> health -> WSR -> fuse -> test notifications;
+# `simulator` + `worker` run the live loop (m16_12): simulated node -> QC -> health -> WSR -> sensor level (m17_5) -> test notifications;
 # `rainfeed` fetches the hourly Open-Meteo rain of the node point (m16_16, weather-model data, no key); `ai` serves R7
 # of m14_7 (backend/Dockerfile.ai, http://127.0.0.1:8600/docs) and `ai_shadow` scores the live node through it (table
 # ai_score, OUT_OF_DOMAIN, shadow only: nothing in the warning chain reads it).
@@ -13,6 +13,9 @@
 # GET only, read-only database session, no AI shadow scores. `web` = the React operator app (image lews-web,
 # frontend/Dockerfile.web: nginx serving the build, /api proxied to `api`), http://127.0.0.1:8088 (8080 was taken by
 # a local Apache on the dev machine). Streamlit `ops` (8501) runs beside it until step 11.
+# m17_5: `area` writes the area alert of the week every 3 h (LSA class High x Open-Meteo forecast rain, illustrative) to
+# backend/results/m17_5; `api` serves the file. It shares nothing with the sensor levels and sends no message. Demo in the
+# dry season: docker compose run --rm area python -m lews.area replay --date 2024-09-07
 # m17_2: `lab` (profile lab, http://127.0.0.1:8700) stores the packets of the real lab node of Hoàng Khắc Anh Nhật in its own
 # tables; `lab_bridge` (profile lab-bridge) copies them from his server.js. Both are off unless asked for:
 # docker compose --profile lab --profile lab-bridge up -d. Without them the page "Nút thật" says the service is off.
@@ -86,6 +89,7 @@ services:
       LEWS_STATIC_DIR: /app/static  # m16_11 30 m PNG, still in frontend/lews_ui/static until m17_1 step 11
     volumes:
       - ./frontend/lews_ui/static:/app/static:ro
+      - ./backend/results/m17_5:/app/backend/results/m17_5:ro  # bulletins written by `area`
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
@@ -117,6 +121,16 @@ services:
     command: ["python", "-m", "lews.live", "rainfeed", "--source", "openmeteo", "--every", "900"]
     volumes:
       - ./backend/results/m16_16:/app/backend/results/m16_16
+    restart: unless-stopped
+
+  area:  # m17_5 (lews-system artifacts/decisions/m17_5_separate_alerts_plan.md): no database
+    <<: *backend
+    command: ["python", "-m", "lews.area", "serve"]
+    environment:
+      LEWS_STATIC_DIR: /app/static  # as `api`: the reader of the m16_11 districts also checks the 30 m PNG
+    volumes:
+      - ./frontend/lews_ui/static:/app/static:ro
+      - ./backend/results/m17_5:/app/backend/results/m17_5
     restart: unless-stopped
 
   web:  # m17_1 step 8: React operator app; nginx proxies /api to `api`, so the browser sees one origin

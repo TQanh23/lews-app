@@ -3,7 +3,7 @@
 source(): the run's node as the Mô phỏng page builds it (simulate_node -> inject_faults -> to_envelopes), split by
 bin, plus the 10-min rain series (GPM: HISTORICAL_REMOTE_SENSING, Markov: SIMULATED) that WSR reads.
 process(): what the worker runs on the packets received so far: run_pipeline (ingest, QC, health) ->
-node_temporal_states (W1, W3, WSR) -> node_frame -> fuse, on bins 0..last_bin (lews.engine.reservoir.process since
+node_temporal_states (W1, W3, WSR) -> node_frame -> sensor_level, on bins 0..last_bin (lews.engine.reservoir.process since
 m16_15 R2, the same function the batch run calls). Every step is causal, so the row of a bin equals the row of the batch
 run (sim_runner.run_simulation) of the same parameters: gate G1.
 Simulated data; the levels are display states of a prototype, not warnings.
@@ -96,7 +96,7 @@ def registry(node_id: str) -> dict:
     return {NODE_CODE: {"node_id": node_id, "provenance": PROV_SIM, "source": "lews.iot.simulator (m13_1)"}}
 
 
-def process(params: dict, node_id: str, t0, spatial_class: str, rain_provenance: str, envelopes: list,
+def process(params: dict, node_id: str, t0, rain_provenance: str, envelopes: list,
             rain_mm, last_bin: int) -> pd.DataFrame:
     """Node frame (sim_runner.node_frame columns + level) of bins 0..last_bin from the envelopes received so far.
     rain_mm: at least last_bin + 1 values. None when no packet has arrived yet (run_pipeline needs one)."""
@@ -107,7 +107,7 @@ def process(params: dict, node_id: str, t0, spatial_class: str, rain_provenance:
     rain = np.asarray(rain_mm, dtype=float)[:last_bin + 1]
     if len(rain) != len(index):
         raise ValueError(f"rain has {len(rain)} bins, need {len(index)}")
-    nf, _, _ = sr.process(envelopes, registry(node_id), node_id, index, rain, rain_provenance, p, spatial_class)
+    nf, _, _ = sr.process(envelopes, registry(node_id), node_id, index, rain, rain_provenance, p)
     nf["bin"] = np.arange(len(nf))
     return nf
 

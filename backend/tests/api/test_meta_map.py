@@ -1,6 +1,7 @@
 """m17_1 tests for static endpoints: /api/meta, /api/map, /api/map/districts, /api/map/base.png, /api/map/30m.png."""
 from fastapi.testclient import TestClient
 from lews.api.app import create_app
+from lews.fusion.warning.sensor_level import SENSOR_LEVELS
 from lews.packs import data
 
 
@@ -13,7 +14,7 @@ def test_meta(empty):
     assert r.status_code == 200 and "max-age=86400" in r.headers["cache-control"]
     m = r.json()
     assert [lv["code"] for lv in m["levels"]] == list(data.levels())
-    assert len(m["matrix"]) == 9
+    assert m["sensor_levels"] == SENSOR_LEVELS
     assert m["wsr"] == {"kappa": 1, "r_mm": 80}
     assert m["notify"]["min_level"] == "WARNING"
     assert set(m["notify"]) == {"min_level", "cooldown_h", "notify_degraded", "max_messages_per_run"}

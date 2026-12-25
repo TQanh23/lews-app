@@ -1,6 +1,6 @@
-"""Alert events from a fused-level timeline (m16_10, artifacts/decisions/m16_10_plan.md section 1).
+"""Alert events from a level timeline (m16_10, artifacts/decisions/m16_10_plan.md section 1).
 
-Pure functions: they read levels already computed by fuse() (or stored in the m16_1 pack) and decide which changes
+Pure functions: they read levels already computed by the worker (or stored in the m16_1 pack) and decide which changes
 become a notification. No detector, threshold or level is computed here.
 
 Kinds, per (scenario, node, site), in time order:

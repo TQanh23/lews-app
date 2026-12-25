@@ -7,6 +7,7 @@ export type Status = Schemas["Status"]
 export type Node = Schemas["Node"]
 export type NodeState = Schemas["NodeState"]
 export type States = Schemas["States"]
+export type Area = Schemas["Area"]
 export type Alert = Schemas["Alert"]
 export type AlertPage = Schemas["AlertPage"]
 export type Meta = Schemas["Meta"]
@@ -21,6 +22,7 @@ export const getNodes = () => api.get<Node[]>("/nodes").then((r) => r.data)
 export const getNodeStates = (id: string, days: number) =>
   api.get<States>(`/nodes/${encodeURIComponent(id)}/states`, { params: { days } }).then((r) => r.data)
 export const getMeta = () => api.get<Meta>("/meta").then((r) => r.data)
+export const getArea = () => api.get<Area>("/area").then((r) => r.data)
 export const getMapInfo = () => api.get<MapInfo>("/map").then((r) => r.data)
 export const getDistricts = () => api.get<FeatureCollection>("/map/districts").then((r) => r.data)
 export const getAlerts = (

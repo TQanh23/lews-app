@@ -13,6 +13,7 @@ import pandas as pd
 import yaml
 from sqlalchemy import and_, func, or_, select
 
+from lews.area import bulletin
 from lews.live.store import LIVE_ALERT, LIVE_RUN, Store, now, utc
 from lews.packs import data
 
@@ -20,6 +21,18 @@ WINDOW_DAYS = (3, 7, 14, 60)
 STATE_COLS = ["ts_utc", "value_60", "rain_10min", "rain_72h", "value_tilt", "wsr_alarm", "level"]
 FLOAT_COLS = ("value_60", "rain_10min", "rain_72h", "value_tilt")
 NOTIFY_KEYS = ("min_level", "cooldown_h", "notify_degraded", "max_messages_per_run")
+
+
+def area() -> dict:
+    """The two bulletins of the area alert (m17_5), read from the files of lews.area; no database."""
+    out = {}
+    for kind in bulletin.KINDS:
+        b = bulletin.load(kind)
+        if b:
+            age = now() - pd.Timestamp(b["made_wall"])
+            b["stale"] = kind == "now" and age > pd.Timedelta(hours=bulletin.config()["stale_after_h"])
+        out[kind] = b
+    return out
 
 
 def encode_cursor(ts_utc, run_id: int, event_id: str) -> str:
@@ -112,13 +125,13 @@ def alerts(st: Store, node_ids: list[str] | None = None, run_id: int | None = No
 
 @lru_cache(maxsize=1)
 def meta() -> dict:
-    """Static levels, 3x3 fusion matrix, WSR parameters and notification rules, read once via yaml.safe_load."""
+    """Static levels, sensor levels, WSR parameters and notification rules, read once via yaml.safe_load."""
     wc = yaml.safe_load((data.REPO / "config" / "warning_config.yaml").read_text(encoding="utf-8"))
     nc = yaml.safe_load((data.REPO / "config" / "notify_config.yaml").read_text(encoding="utf-8"))["notify"]
     wsr = wc.get("temporal_detectors", {}).get("WSR", {})
     return {
         "levels": [{"code": k, **v} for k, v in data.levels().items()],
-        "matrix": dict(wc["warning_engine"]["fusion_rules"]["matrix"]),
+        "sensor_levels": dict(wc["warning_engine"]["sensor_levels"]),
         "wsr": {"kappa": wsr.get("kappa"), "r_mm": wsr.get("r_mm")},
         "notify": {k: nc[k] for k in NOTIFY_KEYS},
     }
