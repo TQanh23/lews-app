@@ -6,7 +6,6 @@ from typing import Literal
 from pydantic import BaseModel
 
 Level = Literal["NORMAL", "ADVISORY", "WATCH", "WARNING", "DANGER", "NODE_DEGRADED", "SPATIAL_UNKNOWN"]
-TemporalClass = Literal["Low", "Medium", "High", "UNKNOWN"]
 RunStatus = Literal["REQUESTED", "RUNNING", "FINISHED", "STOPPED", "FAILED"]
 
 
@@ -46,7 +45,6 @@ class Status(BaseModel):
 class NodeState(BaseModel):
     ts_utc: datetime
     level: Level
-    temporal_class: TemporalClass  # layer 1, the sensors alone; layer 2 is Node.spatial_class (m17_4)
     value_60: float | None
     rain_72h: float | None
     value_tilt: float | None
@@ -110,8 +108,6 @@ class Alert(BaseModel):
     status: str
     channel: str | None
     text: str | None
-    spatial_class: str | None  # the two layers behind `level` at ts_utc (m17_4)
-    temporal_class: TemporalClass | None  # None: the bin has no live_state row
     detected_wall: datetime  # the app marks a row "mới" while server_now_utc - detected_wall < 60 s
 
 

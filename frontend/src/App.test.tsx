@@ -82,7 +82,7 @@ it("status parts follow ops.status_bar", () => {
 it("newAlerts skips BACKFILL and seen keys, oldest first", () => {
   const a = (run_id: number, event_id: string, ts_utc: string, status = "DRY_RUN") => ({
     run_id, event_id, ts_utc, status, node_id: "N", level: "WARNING", prev_level: null, kind: "RAISE" as const,
-    channel: null, text: null, spatial_class: "High", temporal_class: "Medium" as const, detected_wall: ts_utc,
+    channel: null, text: null, detected_wall: ts_utc,
   })
   const items = [a(1, "e3", "2017-07-03T00:00:00Z"), a(1, "e2", "2017-07-02T00:00:00Z", "BACKFILL"), a(1, "e1", "2017-07-01T00:00:00Z"), a(2, "e9", "2017-07-04T00:00:00Z")]
   expect(newAlerts(new Set(["2|e9"]), items).map((x) => x.event_id)).toEqual(["e1", "e3"])

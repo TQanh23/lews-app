@@ -71,7 +71,6 @@ const NODES: Node[] = [
     state: {
       ts_utc: "2017-07-31T20:10:00Z",
       level: "WARNING",
-      temporal_class: "Medium",
       value_60: 34.2,
       rain_72h: 95,
       value_tilt: 1.5,
@@ -113,8 +112,6 @@ const ALERTS: AlertPage = {
       status: "DRY_RUN",
       channel: "telegram",
       text: "Mức WARNING",
-      spatial_class: "High",
-      temporal_class: "Medium",
       detected_wall: "2026-12-21T05:03:59Z",
     },
   ],
@@ -193,41 +190,6 @@ describe("Overview and NodePage", () => {
     const select = (await screen.findByLabelText("Nút")) as HTMLSelectElement
     expect(select.value).toBe("N2")
     expect(screen.getByText("Chưa có bin nào được xử lý.")).toBeInTheDocument()
-  })
-})
-
-// m17_4 T3: the sensor layer and the LSA layer are shown apart from the level they give together.
-describe("two layers", () => {
-  const show = (path: string, state: Partial<NonNullable<Node["state"]>>, lsa = "High") => {
-    setupApi()
-    const node = { ...NODES[0], spatial_class: lsa, state: { ...NODES[0].state!, ...state } }
-    server.use(http.get("*/api/nodes", () => HttpResponse.json([node])))
-    return renderAt(path)
-  }
-
-  it("NodePage names both layers and the fused level", async () => {
-    show("/theo-doi-nut/N1", {})
-    expect((await screen.findByRole("heading", { name: "Lớp 1 · Sensor" })).parentElement).toHaveTextContent("Độ ẩm vượt ngưỡng")
-    expect(screen.getByRole("heading", { name: "Lớp 2 · LSA" }).parentElement).toHaveTextContent("Nhạy cảm cao")
-    expect(screen.getByRole("region", { name: "Mức ghép hai lớp" })).toHaveTextContent("WARNING")
-  })
-
-  it("says that WATCH comes from the terrain alone when the sensors report nothing", async () => {
-    show("/theo-doi-nut/N1", { level: "WATCH", temporal_class: "Low", wsr_alarm: false })
-    expect(await screen.findByText("Sensor chưa báo gì. Mức này chỉ do địa hình nhạy cảm cao.")).toBeInTheDocument()
-  })
-
-  it("never calls an unreliable sensor normal", async () => {
-    show("/theo-doi-nut/N1", { level: "NODE_DEGRADED", temporal_class: "UNKNOWN", health_ok: false })
-    expect((await screen.findByRole("heading", { name: "Lớp 1 · Sensor" })).parentElement).toHaveTextContent("Sensor không đủ tin cậy")
-    expect(screen.queryByText("Bình thường")).not.toBeInTheDocument()
-  })
-
-  it.each(["/tong-quan", "/thong-bao"])("%s has a column for each layer", async (path) => {
-    show(path, {})
-    expect((await screen.findAllByRole("columnheader", { name: "Lớp 1 · Sensor" })).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole("cell", { name: /Độ ẩm vượt ngưỡng/ }).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole("cell", { name: "Nhạy cảm cao" }).length).toBeGreaterThan(0)
   })
 })
 

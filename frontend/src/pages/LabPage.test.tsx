@@ -206,7 +206,7 @@ describe("banner", () => {
   it("a pop-up of a simulated node does not stay on the lab page", async () => {
     const alert = (event_id: string, ts_utc: string) => ({
       run_id: 1, event_id, ts_utc, status: "DRY_RUN", node_id: "N", level: "DANGER", prev_level: null, kind: "RAISE",
-      channel: null, text: null, spatial_class: "High", temporal_class: "Medium" as const, detected_wall: ts_utc,
+      channel: null, text: null, detected_wall: ts_utc,
     })
     const items = [alert("e1", "2017-07-01T00:00:00Z")]
     server.use(

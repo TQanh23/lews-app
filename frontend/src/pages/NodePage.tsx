@@ -2,10 +2,10 @@ import { useState } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router"
 import { useLevels, useMeta, useNodes, useNodeStates, useRunAlerts } from "@/api/hooks"
 import { AlertTable } from "@/components/AlertTable"
+import { LevelBadge } from "@/components/LevelBadge"
 import { NodeChart } from "@/components/NodeChart"
 import { SourceLines } from "@/components/SourceLines"
 import { Swatches } from "@/components/Swatches"
-import { TwoLayers } from "@/components/TwoLayers"
 import { fmt } from "@/lib/format"
 import { NODE_STATUS } from "@/lib/labels"
 import { cn } from "@/lib/utils"
@@ -80,16 +80,20 @@ export function NodePage() {
                 {NODE_STATUS[selected.run_status] ?? selected.run_status} · QC <code>{selected.qc ?? "–"}</code>
               </p>
 
-              {selected.state && <TwoLayers state={selected.state} lsa={selected.spatial_class} levels={levels} />}
-
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {selected.state ? (
                   <>
+                    <LevelBadge level={selected.state.level} when={selected.state.ts_utc} levels={levels} />
                     <div className="rounded-md border p-3">
                       <div className="text-xs text-muted-foreground" title="Giá trị sau QC của bin cuối đã xử lý">
                         Độ ẩm 60 cm
                       </div>
                       <div className="mt-1 text-2xl font-semibold">{fmt(selected.state.value_60, 1)}</div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        WSR {selected.state.wsr_alarm ? "bật" : "tắt"} · nghiêng W3{" "}
+                        {selected.state.w3_alarm ? "bật" : "tắt"} · cảm biến{" "}
+                        {selected.state.health_ok ? "OK" : "không OK"}
+                      </p>
                     </div>
                     <div className="rounded-md border p-3">
                       <div className="text-xs text-muted-foreground">Mưa 72 h (mm)</div>
@@ -101,6 +105,7 @@ export function NodePage() {
                     <div className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
                       Chưa có bin nào được xử lý.
                     </div>
+                    <div className="hidden md:block" />
                     <div className="hidden md:block" />
                   </>
                 )}

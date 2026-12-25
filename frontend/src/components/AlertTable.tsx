@@ -1,6 +1,5 @@
 import type { Alert } from "@/api/client"
 import { ALERT_VI } from "@/lib/labels"
-import { LAYER_TITLES, lsaText, sensorText } from "@/lib/layers"
 import { parseUtc, vn } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
@@ -38,9 +37,7 @@ export function AlertTable({
             <th className="py-2 pr-3 font-medium">mới</th>
             <th className="py-2 pr-3 font-medium">thời điểm dữ liệu (giờ VN)</th>
             {showNode && <th className="py-2 pr-3 font-medium">nút</th>}
-            <th className="py-2 pr-3 font-medium">{LAYER_TITLES.sensor}</th>
-            <th className="py-2 pr-3 font-medium">{LAYER_TITLES.lsa}</th>
-            <th className="py-2 pr-3 font-medium">{LAYER_TITLES.fused}</th>
+            <th className="py-2 pr-3 font-medium">mức</th>
             {showPrev && <th className="py-2 pr-3 font-medium">trước đó</th>}
             {showKind && <th className="py-2 pr-3 font-medium">loại</th>}
             <th className="py-2 pr-3 font-medium">trạng thái</th>
@@ -60,8 +57,6 @@ export function AlertTable({
                 <td className="py-1.5 pr-3">{fresh ? "🔔" : ""}</td>
                 <td className="py-1.5 pr-3">{vn(a.ts_utc)}</td>
                 {showNode && <td className="py-1.5 pr-3">{a.node_id ?? "–"}</td>}
-                <td className="py-1.5 pr-3">{sensorText(a.temporal_class)}</td>
-                <td className="py-1.5 pr-3">{lsaText(a.spatial_class)}</td>
                 <td className="py-1.5 pr-3">{a.level ?? "–"}</td>
                 {showPrev && <td className="py-1.5 pr-3">{a.prev_level ?? "–"}</td>}
                 {showKind && <td className="py-1.5 pr-3">{a.kind}</td>}

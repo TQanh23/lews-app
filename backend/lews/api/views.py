@@ -101,7 +101,7 @@ def site_points() -> dict:
             for f in ParquetRepository().sites(SITE_SCENARIO)}
 
 
-STATE_KEYS = ("ts_utc", "level", "temporal_class", "value_60", "rain_72h", "value_tilt", "wsr_alarm", "w3_alarm", "health_ok",
+STATE_KEYS = ("ts_utc", "level", "value_60", "rain_72h", "value_tilt", "wsr_alarm", "w3_alarm", "health_ok",
               "health_60", "health_tilt")
 
 

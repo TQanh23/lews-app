@@ -18,7 +18,6 @@ import type { LevelInfo, MapInfo, Node } from "@/api/client"
 import { useDistricts, useMapInfo } from "@/api/hooks"
 import { fmt } from "@/lib/format"
 import { SUSC } from "@/lib/labels"
-import { LAYER_TITLES, lsaText, sensorText } from "@/lib/layers"
 import { vn } from "@/lib/time"
 
 interface DistrictProps {
@@ -182,16 +181,15 @@ export function ProvinceMap({
                     radius={8}
                     pathOptions={{ color: "#000000", weight: 2, fill: true, fillColor, fillOpacity: 1 }}
                   >
-                    <Tooltip>{`${n.node_id}: sensor ${sensorText(n.state?.temporal_class).toLowerCase()} · LSA ${lsaText(n.spatial_class).toLowerCase()} · mức ${lev ?? "–"}`}</Tooltip>
+                    <Tooltip>{`${n.node_id}: lớp ${n.spatial_class ?? "–"} · mức ${lev ?? "–"}`}</Tooltip>
                     <Popup>
                       <div className="text-xs leading-snug">
                         <div>
                           <strong>{n.node_id}</strong>
                         </div>
-                        <div>{LAYER_TITLES.sensor}: {sensorText(n.state?.temporal_class)}</div>
-                        <div>{LAYER_TITLES.lsa}: {lsaText(n.spatial_class)}</div>
+                        <div>Lớp nhạy cảm: {n.spatial_class ?? "–"}</div>
                         <div>
-                          {LAYER_TITLES.fused}: <strong>{lev ?? "–"}</strong>
+                          Mức: <strong>{lev ?? "–"}</strong>
                         </div>
                         <div>Thời điểm dữ liệu: {vn(n.state?.ts_utc)} (giờ VN)</div>
                       </div>

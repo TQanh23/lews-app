@@ -69,37 +69,9 @@
             "title": "Run Id",
             "type": "integer"
           },
-          "spatial_class": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Spatial Class"
-          },
           "status": {
             "title": "Status",
             "type": "string"
-          },
-          "temporal_class": {
-            "anyOf": [
-              {
-                "enum": [
-                  "Low",
-                  "Medium",
-                  "High",
-                  "UNKNOWN"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Temporal Class"
           },
           "text": {
             "anyOf": [
@@ -129,8 +101,6 @@
           "status",
           "channel",
           "text",
-          "spatial_class",
-          "temporal_class",
           "detected_wall"
         ],
         "title": "Alert",
@@ -631,16 +601,6 @@
             ],
             "title": "Rain 72H"
           },
-          "temporal_class": {
-            "enum": [
-              "Low",
-              "Medium",
-              "High",
-              "UNKNOWN"
-            ],
-            "title": "Temporal Class",
-            "type": "string"
-          },
           "ts_utc": {
             "format": "date-time",
             "title": "Ts Utc",
@@ -680,7 +640,6 @@
         "required": [
           "ts_utc",
           "level",
-          "temporal_class",
           "value_60",
           "rain_72h",
           "value_tilt",
