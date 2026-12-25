@@ -11,12 +11,13 @@ from functools import lru_cache
 
 import pandas as pd
 import yaml
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, tuple_
 
-from lews.live.store import LIVE_ALERT, LIVE_RUN, Store, now, utc
+from lews.live.store import LIVE_ALERT, LIVE_RUN, LIVE_STATE, Store, now, utc
 from lews.packs import data
 
 WINDOW_DAYS = (3, 7, 14, 60)
+BIN = pd.Timedelta(minutes=10)
 STATE_COLS = ["ts_utc", "value_60", "rain_10min", "rain_72h", "value_tilt", "wsr_alarm", "level"]
 FLOAT_COLS = ("value_60", "rain_10min", "rain_72h", "value_tilt")
 NOTIFY_KEYS = ("min_level", "cooldown_h", "notify_degraded", "max_messages_per_run")
@@ -64,6 +65,16 @@ def states(st: Store, node_id: str, days: int = 7) -> dict | None:
     return out
 
 
+def _temporal_classes(conn, rows: list) -> dict:
+    """{(run_id, bin): temporal class} of the bins the alerts were raised at, by the primary key of live_state."""
+    keys = sorted({(r["run_id"], r["bin"]) for r in rows if r["bin"] is not None})
+    if not keys:
+        return {}
+    s = LIVE_STATE.c
+    q = select(s.run_id, s.bin, s.temporal_class).where(tuple_(s.run_id, s.bin).in_(keys))
+    return {(int(r), int(b)): c for r, b, c in conn.execute(q)}
+
+
 def alerts(st: Store, node_ids: list[str] | None = None, run_id: int | None = None, statuses: list[str] | None = None,
            include_backfill: bool = False, limit: int = 50,
            cur: tuple[datetime, int, str] | None = None) -> dict:
@@ -80,7 +91,7 @@ def alerts(st: Store, node_ids: list[str] | None = None, run_id: int | None = No
         filt.append(a.c.status.in_(statuses))
 
     cols = [a.c.run_id, a.c.event_id, r.c.node_id, a.c.ts_utc, a.c.level, a.c.prev_level,
-            a.c.kind, a.c.status, a.c.channel, a.c.text, a.c.detected_wall]
+            a.c.kind, a.c.status, a.c.channel, a.c.text, a.c.detected_wall, r.c.spatial_class, r.c.t0_utc]
     q = select(*cols).select_from(src).where(*filt)
     if cur is not None:
         t, rid, eid = cur
@@ -100,12 +111,17 @@ def alerts(st: Store, node_ids: list[str] | None = None, run_id: int | None = No
         else:
             facets = None
 
-    has_more = len(rows) > limit
-    rows = rows[:limit]
+        has_more = len(rows) > limit
+        rows = rows[:limit]
+        for row in rows:
+            row["run_id"] = int(row["run_id"])
+            row["ts_utc"] = utc(row["ts_utc"])
+            row["detected_wall"] = utc(row["detected_wall"])
+            t0 = row.pop("t0_utc")
+            row["bin"] = None if t0 is None else int((row["ts_utc"] - utc(t0)) // BIN)
+        classes = _temporal_classes(c, rows)
     for row in rows:
-        row["run_id"] = int(row["run_id"])
-        row["ts_utc"] = utc(row["ts_utc"])
-        row["detected_wall"] = utc(row["detected_wall"])
+        row["temporal_class"] = classes.get((row["run_id"], row.pop("bin")))
     next_cursor = encode_cursor(rows[-1]["ts_utc"], rows[-1]["run_id"], rows[-1]["event_id"]) if has_more else None
     return {"items": rows, "total": total, "next_cursor": next_cursor, "server_now_utc": now(), "facets": facets}
 

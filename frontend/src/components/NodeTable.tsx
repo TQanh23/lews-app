@@ -1,6 +1,7 @@
 import { Link } from "react-router"
 import type { LevelInfo, Node } from "@/api/client"
 import { HEALTH_VI, NODE_STATUS } from "@/lib/labels"
+import { LAYER_TITLES, lsaText, SENSOR } from "@/lib/layers"
 import { vn } from "@/lib/time"
 
 export function NodeTable({ nodes, levels }: { nodes: Node[]; levels: Record<string, LevelInfo> }) {
@@ -10,8 +11,9 @@ export function NodeTable({ nodes, levels }: { nodes: Node[]; levels: Record<str
         <thead>
           <tr className="border-b text-xs text-muted-foreground">
             <th className="py-2 pr-3 font-medium">nút</th>
-            <th className="py-2 pr-3 font-medium">lớp nhạy cảm</th>
-            <th className="py-2 pr-3 font-medium">mức</th>
+            <th className="py-2 pr-3 font-medium">{LAYER_TITLES.sensor}</th>
+            <th className="py-2 pr-3 font-medium">{LAYER_TITLES.lsa}</th>
+            <th className="py-2 pr-3 font-medium">{LAYER_TITLES.fused}</th>
             <th className="py-2 pr-3 font-medium">thời điểm dữ liệu (giờ VN)</th>
             <th className="py-2 pr-3 font-medium">trạng thái</th>
             <th className="py-2 pr-3 font-medium">gói nhận / mất</th>
@@ -31,7 +33,19 @@ export function NodeTable({ nodes, levels }: { nodes: Node[]; levels: Record<str
                     {n.node_id}
                   </Link>
                 </td>
-                <td className="py-1.5 pr-3">{n.spatial_class ?? "–"}</td>
+                <td className="py-1.5 pr-3">
+                  {s ? (
+                    <>
+                      <span aria-hidden="true" style={{ color: SENSOR[s.temporal_class].color }}>
+                        ●
+                      </span>{" "}
+                      {SENSOR[s.temporal_class].label}
+                    </>
+                  ) : (
+                    "–"
+                  )}
+                </td>
+                <td className="py-1.5 pr-3">{lsaText(n.spatial_class)}</td>
                 <td className="py-1.5 pr-3">{levText}</td>
                 <td className="py-1.5 pr-3">{vn(s?.ts_utc)}</td>
                 <td className="py-1.5 pr-3">{NODE_STATUS[n.run_status] ?? n.run_status}</td>

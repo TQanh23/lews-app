@@ -202,8 +202,12 @@ export interface components {
             prev_level: string | null;
             /** Run Id */
             run_id: number;
+            /** Spatial Class */
+            spatial_class: string | null;
             /** Status */
             status: string;
+            /** Temporal Class */
+            temporal_class: ("Low" | "Medium" | "High" | "UNKNOWN") | null;
             /** Text */
             text: string | null;
             /**
@@ -363,6 +367,11 @@ export interface components {
             level: "NORMAL" | "ADVISORY" | "WATCH" | "WARNING" | "DANGER" | "NODE_DEGRADED" | "SPATIAL_UNKNOWN";
             /** Rain 72H */
             rain_72h: number | null;
+            /**
+             * Temporal Class
+             * @enum {string}
+             */
+            temporal_class: "Low" | "Medium" | "High" | "UNKNOWN";
             /**
              * Ts Utc
              * Format: date-time

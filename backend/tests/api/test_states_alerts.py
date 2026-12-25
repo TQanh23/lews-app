@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from lews.api.app import create_app
+from lews.fusion.spatial_temporal.matrix_fusion import DECISION_TABLE
 
 STATE_COLS = ["ts_utc", "value_60", "rain_10min", "rain_72h", "value_tilt", "wsr_alarm", "level"]
 FLOAT_COLS = ("value_60", "rain_10min", "rain_72h", "value_tilt")
@@ -177,3 +178,25 @@ def test_alerts_of_one_run(filled):
         body = c.get("/api/alerts", params={"run_id": rid, "limit": 200}).json()
         assert {a["event_id"] for a in body["items"]} == want and body["total"] == len(want)
         assert all(a["run_id"] == rid for a in body["items"])
+
+
+def test_two_layers_give_the_level(filled):
+    """m17_4 T1: the LSA class and the sensor class of an alert, put through the m15_1 table, are its level."""
+    url, _ = filled
+    pages, keys = _walk_alerts(client(url), include_backfill="true", limit=50)
+    items = [i for p in pages for i in p["items"] if i["kind"] in ("RAISE", "ESCALATE")]
+    assert len({i["run_id"] for i in items}) == 2 and len(keys) >= len(items)
+    for i in items:
+        w3 = i["temporal_class"] == "High"
+        assert DECISION_TABLE[(i["spatial_class"], i["temporal_class"], w3, True)] == i["level"], i
+
+
+def test_alert_without_a_state_row_has_no_sensor_class(empty):
+    url, st = empty
+    rid = st.request_run({"rule": "wsr"}, speed_h_per_s=1.0, backfill_days=0.0)
+    st.update_run(rid, node_id="N", spatial_class="High", t0_utc=pd.Timestamp("2017-06-15", tz="UTC").to_pydatetime())
+    t = pd.Timestamp("2017-06-16", tz="UTC").to_pydatetime()
+    st.insert_alerts([{"run_id": rid, "event_id": "e", "ts_utc": t, "level": "WARNING", "prev_level": None, "kind": "RAISE",
+                       "decision": "NOTIFY", "status": "DRY_RUN", "detected_wall": t, "state_written_wall": None}])
+    a = client(url).get("/api/alerts").json()["items"][0]
+    assert a["spatial_class"] == "High" and a["temporal_class"] is None
