@@ -126,7 +126,10 @@ services:
   area:  # m17_5 (lews-system artifacts/decisions/m17_5_separate_alerts_plan.md): no database
     <<: *backend
     command: ["python", "-m", "lews.area", "serve"]
+    environment:
+      LEWS_STATIC_DIR: /app/static  # as `api`: the reader of the m16_11 districts also checks the 30 m PNG
     volumes:
+      - ./frontend/lews_ui/static:/app/static:ro
       - ./backend/results/m17_5:/app/backend/results/m17_5
     restart: unless-stopped
 

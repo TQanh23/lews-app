@@ -89,6 +89,13 @@ def test_high_area_equals_lsa2_8():
     assert set(got.index) == {f["properties"]["name_vn"] for f in data.districts()}
 
 
+def test_no_district_pack_is_an_error(monkeypatch):
+    """In Docker without the 30 m PNG the pack reader gives no district; that must not become an empty bulletin."""
+    monkeypatch.setattr(data, "districts", lambda: [])
+    with pytest.raises(FileNotFoundError, match="LEWS_STATIC_DIR"):
+        feed.cells.__wrapped__()
+
+
 # ------------------------------------------------------------------ Open-Meteo stand-in and the API
 class OpenMeteo:
     def __init__(self):

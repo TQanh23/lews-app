@@ -26,8 +26,11 @@ RETRY_S = 900
 
 @lru_cache(maxsize=1)
 def cells() -> pd.DataFrame:
+    districts = data.districts()
+    if not districts:
+        raise FileNotFoundError("m16_11 district pack incomplete; in Docker its 30 m PNG is mounted (LEWS_STATIC_DIR)")
     layer = SpatialLayer.from_tif(str(REPO / "packs" / "lsa2_8" / CLASSES_TIF))  # ValueError on a SHA256 mismatch
-    return rule.high_cells(layer, data.districts(), config()["grid_deg"])
+    return rule.high_cells(layer, districts, config()["grid_deg"])
 
 
 def parse(js, points: list) -> dict:
