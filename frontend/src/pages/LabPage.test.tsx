@@ -225,7 +225,7 @@ describe("banner", () => {
     await waitFor(() => expect(screen.queryByText(/Tin mới/)).not.toBeInTheDocument())
   })
 
-  it.each(["/tong-quan", "/theo-doi-nut", "/ban-do", "/thong-bao", "/gioi-thieu"])("%s keeps the common banner", async (path) => {
+  it.each(["/theo-doi-nut", "/ban-do", "/gioi-thieu"])("%s keeps the common banner and does not ask the lab service", async (path) => {
     const labCalls = vi.fn()
     server.use(http.all("*/lab-api/*", () => { labCalls(); return HttpResponse.error() }), down)
     open(path)

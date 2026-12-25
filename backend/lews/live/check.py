@@ -10,7 +10,7 @@ import pandas as pd
 from lews.engine import batch as eb  # sys_split2 D3: was src.dashboard.sim_runner (dev app)
 from lews.live import core
 from lews.live.simulator import Simulator
-from lews.live.worker import Worker, scenario_label, site_label
+from lews.live.worker import Worker, scenario_label
 from lews.notify import events as evm
 from lews.notify import notifier as nt
 
@@ -74,7 +74,7 @@ def compare(store, run_id: int, b: pd.DataFrame) -> dict:
 def batch_events(run: dict, b: pd.DataFrame) -> pd.DataFrame:
     cfg = nt.load_config()
     lv = pd.DataFrame({"scenario": scenario_label(run["run_id"]), "node_id": run["node_id"],
-                       "site_id": site_label(run["spatial_class"]), "timestamp": b["timestamp"], "level": b["level"]})
+                       "site_id": None, "timestamp": b["timestamp"], "level": b["level"]})
     return evm.alert_events(lv, cfg["min_level"], cfg["cooldown_h"], cfg["notify_degraded"])
 
 

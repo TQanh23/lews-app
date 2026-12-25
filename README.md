@@ -1,8 +1,8 @@
 # lews-app: Landslide Early Warning System prototype (Yên Bái)
 
-Source code of the LEWS prototype built for the graduation thesis (ĐATN): `backend/` holds the services (node simulator, IoT ingestion + QC + health, WSR detector, spatio-temporal fusion, live loop, test notifications, AI shadow service, PostgreSQL), `frontend/` the operator app (Streamlit).
+Source code of the LEWS prototype built for the graduation thesis (ĐATN): `backend/` holds the services (node simulator, IoT ingestion + QC + health, WSR detector, live loop, test notifications, weekly area alert, AI shadow service, PostgreSQL), `frontend/` the operator app (Streamlit).
 
-> **Scope:** experimental prototype on simulated sensor data. It has **not** been field-validated and must not be used as an operational or life-safety warning system. The only hardware is one real node in a lab flume (made by Hoàng Khắc Anh Nhật), shown on its own page and never used for levels. Levels and messages are test notifications to the operator.
+> **Scope:** experimental prototype on simulated sensor data. It has **not** been field-validated and must not be used as an operational or life-safety warning system. The only hardware is one real node in a lab flume (made by Hoàng Khắc Anh Nhật), shown with its own state and test alert and never given a level. Levels and messages are test notifications to the operator.
 
 ## Two repositories
 
@@ -15,9 +15,9 @@ This repo was split from lews-system at tag `pre-split-2026-12-17` (`516eb48`) w
 
 ```text
 backend/
-  lews/          Python package: iot (simulator, ingestion, QC, health, pipeline), temporal (W1, W3, WSR), fusion (fuse(),
+  lews/          Python package: iot (simulator, ingestion, QC, health, pipeline), temporal (W1, W3, WSR), fusion (sensor level,
                  lsa2_8 lookup, node state), engine (reservoir chain), live (simulator, worker, store, rain feed),
-                 notify (Zalo / SMS / dry-run), ai (R7 service + shadow), lab (real lab node), db (migrations, loader), packs (pack readers)
+                 notify (Zalo / SMS / dry-run), ai (R7 service + shadow), lab (real lab node), area (weekly area alert), db (migrations, loader), packs (pack readers)
   config/        sensor contract v2, node registry, simulator_v1 (generated in lews-system), warning_config, notify_config
   db/migrations/ 001–009 SQL (never edit an applied file; add a new one)
   packs/         input data packs, byte-equal to lews-system: m16_1, m16_11, lsa2_8 rasters, m14_7 model manifest, GPM
@@ -48,9 +48,16 @@ cd frontend; streamlit run lews_ui/ops_app.py               # operator app alone
 
 Docker: copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, then `docker compose up -d --build`. It starts PostgreSQL, `loader`, `simulator`, `rainfeed`, `worker`, `ai`, `ai_shadow` (image `lews-backend` / `lews-ai`) and `ops` (image `lews-frontend`) on `http://127.0.0.1:8501`. The simulator keeps presets `DEMO_I6` and `NOW_OPENMETEO` running (`LEWS_LIVE_AUTOSTART`). The R7 model file (214 MB) is not in git: copy `results/m14_7/models/R7_s17.joblib` from lews-system to `backend/results/m14_7/models/`, otherwise `ai` answers `/health` with 503 and everything else runs. Notifications are dry-run unless `LEWS_NOTIFY_SEND=1` and `LEWS_LIVE_CHANNEL=sms|zalo` are in `.env` (and `LEWS_LIVE_AUTOSTART_SEND=1` for the autostart runs). PostgreSQL tests run only with `LEWS_DB_URL` set and reload the whole m16_1 pack into that database, so point it at a dev database.
 
+## Two separate alerts (m17_5)
+
+- **Areas that may slide in the next 7 days**: LSA class High (lsa2_8) × Open-Meteo forecast rain, per former district. `python -m lews.area now` from `backend/` (one bulletin), `serve` (every 3 h, Docker service `area`), `replay --date 2024-09-07` (a past week, for a demo in the dry season; choose it on the page). The threshold (80 mm in 72 h) is borrowed from the WSR rule and not validated: illustrative only, no message is sent. The replayed rain is stitched from the first hours of each model run and says nothing about 7-day forecast skill.
+- **Sensor alerts**: each node on its own measurements, simulated nodes and the real one. The LSA class is no input. Levels: NORMAL, WARNING (WSR), DANGER (tilt W3), NODE_DEGRADED.
+
+Neither reads the other. Before the first build with m17_5, stop the running runs (`python -m lews.live status`, then `stop <RUN_ID>`), so that no run mixes old fused levels with sensor levels.
+
 ## Real lab node (m17_2, m17_3)
 
-The page "Nút thật" of the React app shows one real sensor node in a flume, made by Hoàng Khắc Anh Nhật (ESP32, MPU6050, capacitive soil sensor, LoRa). It has its own service (`lews.lab`, port 8700) and tables, off by default, and never enters the levels or the messages of the simulated chain. Replay of a measured CSV, no hardware and no Docker, one window per command (the CSVs are not in this public repo):
+The page "Nút thật" of the React app (plus one row on "Tổng quan" and its alerts on "Thông báo") shows one real sensor node in a flume, made by Hoàng Khắc Anh Nhật (ESP32, MPU6050, capacitive soil sensor, LoRa). It has its own service (`lews.lab`, port 8700) and tables, off by default, and never enters the levels or the messages of the simulated chain. Replay of a measured CSV, no hardware and no Docker, one window per command (the CSVs are not in this public repo):
 
 ```powershell
 cd backend;  python -m lews.lab serve
@@ -64,7 +71,7 @@ Test alert (m17_3): when the tilt changes by at least 0.3° in 20 s, the page sh
 
 ## Known limits
 
-- QC thresholds stay `PLACEHOLDER_UNCALIBRATED` (the m12_30 dict is opt-in); fused levels are display states of a prototype; the truth used in simulation is model FS < 1, not observed landslides.
+- QC thresholds stay `PLACEHOLDER_UNCALIBRATED` (the m12_30 dict is opt-in); levels are display states of a prototype; the truth used in simulation is model FS < 1, not observed landslides.
 - The live node is simulated; with `NOW_*` presets only the rain is current (Open-Meteo weather-model data or IMERG/GSMaP via Earth Engine). Never call it real-time.
 - R7 runs in shadow on a node outside its training domain (`OUT_OF_DOMAIN`): no lead or detection may be quoted from `ai_score`, and nothing in the warning chain reads it.
 - `lews.packs.data` still holds readers for research packs (m16_5, m16_7, reports) used by the dev app in lews-system; without those packs they return empty.

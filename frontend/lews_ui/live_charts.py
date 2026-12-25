@@ -17,7 +17,7 @@ def live_figure(s: pd.DataFrame, rain_provenance: str, t_now) -> go.Figure:
     lv = data.levels()
     rows = [("Độ ẩm đất 60 cm (sau QC) · SIMULATED_SENSOR", 2), (f"Mưa 10 phút (mm) · {rain_provenance}", 1),
             (f"Mưa 72 h (mm), vạch r = 80 mm · {rain_provenance}", 1), ("Nghiêng (°) · SIMULATED_SENSOR", 1),
-            ("Mức ghép", 0.5)]
+            ("Mức của nút", 0.5)]
     fig = make_subplots(rows=len(rows), cols=1, shared_xaxes=True, vertical_spacing=0.05,
                         row_heights=[h for _, h in rows], subplot_titles=[t for t, _ in rows])
     x = ms(s["ts_utc"])

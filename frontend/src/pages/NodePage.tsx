@@ -1,13 +1,13 @@
 import { useState } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router"
-import { useLevels, useMeta, useNodes, useNodeStates, useRunAlerts } from "@/api/hooks"
+import { useLevels, useNodes, useNodeStates, useRunAlerts, useSensorLevels } from "@/api/hooks"
 import { AlertTable } from "@/components/AlertTable"
 import { LevelBadge } from "@/components/LevelBadge"
 import { NodeChart } from "@/components/NodeChart"
 import { SourceLines } from "@/components/SourceLines"
 import { Swatches } from "@/components/Swatches"
 import { fmt } from "@/lib/format"
-import { NODE_STATUS } from "@/lib/labels"
+import { NODE_STATUS, SENSOR } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
 const WINDOWS = [3, 7, 14, 60] as const
@@ -20,7 +20,6 @@ export function NodePage() {
 
   const { data: nodes, isPending, isError } = useNodes()
   const levels = useLevels()
-  const meta = useMeta().data
 
   const selectedId = nodeId ?? searchParams.get("node") ?? nodes?.[0]?.node_id
   const selected = nodes?.find((x) => x.node_id === selectedId)
@@ -31,7 +30,7 @@ export function NodePage() {
   const nodeAlerts = selected
     ? (alertsQuery.data?.items ?? []).filter((a) => a.run_id === selected.run_id)
     : []
-  const levelSwatches: [string, string][] = (meta?.levels ?? []).map((l) => [l.color, l.code])
+  const levelSwatches: [string, string][] = useSensorLevels().map((l) => [l.color, l.code])
 
   return (
     <section className="flex flex-col gap-3">
@@ -63,7 +62,7 @@ export function NodePage() {
               )}
               {nodes.map((x) => (
                 <option key={x.node_id} value={x.node_id}>
-                  {`${x.node_id} · lớp ${x.spatial_class ?? "–"}`}
+                  {x.node_id}
                 </option>
               ))}
             </select>
@@ -76,14 +75,15 @@ export function NodePage() {
           ) : (
             <>
               <p className="text-sm">
-                Nút <code>{selected.node_id}</code> · lớp nhạy cảm <b>{selected.spatial_class ?? "–"}</b> ·{" "}
-                {NODE_STATUS[selected.run_status] ?? selected.run_status} · QC <code>{selected.qc ?? "–"}</code>
+                Nút <code>{selected.node_id}</code> · {NODE_STATUS[selected.run_status] ?? selected.run_status} · QC <code>{selected.qc ?? "–"}</code>
               </p>
 
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {selected.state ? (
                   <>
-                    <LevelBadge level={selected.state.level} when={selected.state.ts_utc} levels={levels} />
+                    <LevelBadge level={selected.state.level} when={selected.state.ts_utc} levels={levels}>
+                      {SENSOR.why[selected.state.level]}
+                    </LevelBadge>
                     <div className="rounded-md border p-3">
                       <div className="text-xs text-muted-foreground" title="Giá trị sau QC của bin cuối đã xử lý">
                         Độ ẩm 60 cm

@@ -280,7 +280,7 @@ def nodes(st_: Store) -> list:
 
 
 def node_label(n: dict) -> str:
-    return f"{n['node_id']} · lớp {n['run']['spatial_class']}"
+    return n["node_id"]
 
 
 def node_table(ns: list) -> pd.DataFrame:
@@ -290,7 +290,7 @@ def node_table(ns: list) -> pd.DataFrame:
         s = n["state"] or {}
         lev = s.get("level")
         rows.append({
-            "nút": n["node_id"], "lớp nhạy cảm": n["run"]["spatial_class"],
+            "nút": n["node_id"],
             "mức": f"{lev} ({lv[lev]['name']})" if lev in lv else "–",
             "thời điểm dữ liệu (giờ VN)": vn(s.get("ts_utc")),
             "trạng thái": NODE_STATUS.get(n["run"]["status"], n["run"]["status"]),
@@ -341,8 +341,8 @@ def province_map(ns: list) -> folium.Map:
         lev = s.get("level")
         color = lv.get(lev, {}).get("color", "#FFFFFF")
         folium.CircleMarker(pos, radius=8, color="#000000", weight=2, fill=True, fill_color=color,
-                            fill_opacity=1.0, tooltip=f"{n['node_id']}: lớp {cls} · mức {lev or '–'}",
-                            popup=folium.Popup(f"<b>{n['node_id']}</b><br>Lớp nhạy cảm: {cls}<br>Mức: <b>{lev or '–'}"
+                            fill_opacity=1.0, tooltip=f"{n['node_id']}: mức {lev or '–'}",
+                            popup=folium.Popup(f"<b>{n['node_id']}</b><br>Mức: <b>{lev or '–'}"
                                                f"</b><br>Thời điểm dữ liệu: {vn(s.get('ts_utc'))} (giờ VN)",
                                                max_width=300)).add_to(grp)
     folium.LayerControl(collapsed=True).add_to(m)

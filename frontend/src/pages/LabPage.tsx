@@ -1,15 +1,13 @@
 import { useState } from "react"
-import { useLabSession, useLabSessions, type LabSession } from "@/api/lab"
+import { useLabSession, useLabSessions } from "@/api/lab"
 import { LabAlertTable, LabHeader } from "@/components/LabAlerts"
 import { LabChart } from "@/components/LabChart"
 import { fmt } from "@/lib/format"
 import { LAB } from "@/lib/labels"
+import { labState, sourceText } from "@/lib/lab"
 import { vn, vnClock } from "@/lib/time"
 
-const sourceText = (s: LabSession) =>
-  s.transmission === "RADIO" ? LAB.radio : `${LAB.replay} ${vn(s.first_ts_utc).split(" ")[0]}`
-
-/** m17_2: the real lab node, live or replayed. m17_3: its own test alerts. Not part of the warning chain: no level. */
+/** m17_2: the real lab node, live or replayed. m17_3: its own test alerts. No level NORMAL..DANGER. */
 export function LabPage() {
   const [chosen, setChosen] = useState<number>()
   const sessions = useLabSessions()
@@ -30,7 +28,7 @@ export function LabPage() {
   } else if (!sessions.data.length) {
     body = <p className="text-sm text-muted-foreground">{LAB.empty}</p>
   } else {
-    const state = s && (s.transmission === "SIMULATED_REPLAY" && s.state === "OFFLINE" ? LAB.states.REPLAYED : LAB.states[s.state])
+    const state = s && labState(s)
     body = (
       <>
         <label className="flex w-fit flex-col gap-1 text-sm">

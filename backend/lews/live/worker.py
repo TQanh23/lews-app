@@ -1,7 +1,7 @@
 """worker service of the m16_12 live loop: packets -> QC/health -> WSR -> level -> notification (plan section 1).
 
 Every tick, for each run not finished by the worker: read every packet and rain bin received so far, run the whole
-prefix through core.process (run_pipeline, node_temporal_states, fuse; about 0.2-0.8 s for 7-60 days) and insert
+prefix through core.process (run_pipeline, node_temporal_states, sensor_level; about 0.2-0.8 s for 7-60 days) and insert
 the bins after last_bin_written (each bin once). While the run is RUNNING the worker writes up to the bin of the
 last packet; the bins after it wait for the next packet or for the end of the run (then up to the last emitted bin).
 Then events.alert_events (m16_10 rules, config/notify_config.yaml) on every level of the run; a new event is stored
@@ -22,10 +22,6 @@ from lews.notify import notifier as nt
 SERVICE = "worker"
 CHANNEL_ENV = "LEWS_LIVE_CHANNEL"
 SEND_LOG = "results/m16_12/m16_12_send_log.jsonl"
-
-
-def site_label(spatial_class) -> str:
-    return f"SITE_{str(spatial_class).upper()}"
 
 
 def scenario_label(run_id) -> str:
@@ -78,7 +74,7 @@ class Worker:
         """New events of the run's levels so far: stored, then (NOTIFY after the backfill) sent. Returns new rows."""
         rid = run["run_id"]
         lv = pd.DataFrame({"scenario": scenario_label(rid), "node_id": run["node_id"],
-                           "site_id": site_label(run["spatial_class"]), "timestamp": nf["timestamp"],
+                           "site_id": None, "timestamp": nf["timestamp"],
                            "level": nf["level"]})
         ev = evm.alert_events(lv, self.cfg["min_level"], self.cfg["cooldown_h"], self.cfg["notify_degraded"])
         if ev.empty:
@@ -143,8 +139,8 @@ class Worker:
                 return 0  # rain not there yet (cannot happen: one transaction per tick)
             raise ValueError(f"run {rid}: rain bins missing up to {last}")
         envs = [core.envelope(t, h, g) for t, h, g in zip(pk["ts_utc"], pk["payload_hex"], pk["gateway_id"])]
-        nf = core.process(run["params"], run["node_id"], utc(run["t0_utc"]), run["spatial_class"],
-                          run["rain_provenance"], envs, rain["rain_mm"].to_numpy(dtype=float), last)
+        nf = core.process(run["params"], run["node_id"], utc(run["t0_utc"]), run["rain_provenance"],
+                          envs, rain["rain_mm"].to_numpy(dtype=float), last)
         if nf is None:
             if final:
                 self.store.write_states(rid, [], last_written, done=True)

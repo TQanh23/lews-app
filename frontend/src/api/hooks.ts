@@ -1,6 +1,6 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query"
-import { getAlerts, getDistricts, getMapInfo, getMeta, getNodes, getNodeStates, getStatus, type LevelInfo, type States } from "./client"
+import { getAlerts, getArea, getDistricts, getMapInfo, getMeta, getNodes, getNodeStates, getStatus, type LevelInfo, type States } from "./client"
 
 export const REFRESH_MS = 5_000
 const BACKOFF_MS = 15_000
@@ -25,6 +25,17 @@ export const useNodeStates = (id: string | undefined, days: number) =>
     placeholderData: (prev: States | undefined) => (prev?.node_id === id ? prev : undefined),
     ...live,
   })
+/** m17_5: the area alert of the week, and which bulletin the page shows. Made every 3 h, so asked once a minute. */
+export function useAreaBulletin() {
+  const { data, isPending, isError } = useQuery({
+    queryKey: ["area"], queryFn: getArea, refetchInterval: 60_000, refetchIntervalInBackground: false, retry: 1,
+  })
+  const [chosen, setKind] = useState<"now" | "replay">("now")
+  const hasReplay = data?.replay != null
+  const kind = hasReplay ? chosen : "now"
+  const bulletin = data?.[kind] ?? null
+  return { bulletin, kind, setKind, hasReplay, isPending, isError }
+}
 export const useMeta = () => useQuery({ queryKey: ["meta"], queryFn: getMeta, ...once })
 export const useMapInfo = () => useQuery({ queryKey: ["map"], queryFn: getMapInfo, ...once })
 export const useDistricts = () => useQuery({ queryKey: ["districts"], queryFn: getDistricts, ...once })
@@ -67,6 +78,13 @@ export const useAlertFacets = (includeBackfill: boolean) =>
     queryFn: () => getAlerts({ limit: 1, include_backfill: includeBackfill }).then((p) => p.facets),
     ...live,
   })
+
+/** The levels a node can have now (m17_5: from its sensors), in the order of the config. */
+export function useSensorLevels(): LevelInfo[] {
+  const meta = useMeta().data
+  const codes = Object.values(meta?.sensor_levels ?? {})
+  return (meta?.levels ?? []).filter((l) => codes.includes(l.code))
+}
 
 export function useLevels(): Record<string, LevelInfo> {
   const levels = useMeta().data?.levels
