@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { ALERT_RULE, ALERT_VI, ALERTS_TEXT, ABOUT, BANNERS, HEALTH_VI, LAB, NODE_STATUS, SOURCE_LINES, STATUS, STATUS_VI, SUSC, expandKeys } from "./labels"
+import { ABOUT, ALERT_RULE, ALERT_VI, ALERTS_TEXT, AREA, BANNER_MORE, BANNERS, HEALTH_VI, LAB, NODE_STATUS, SENSOR, SOURCE_LINES, STATUS, expandKeys, nodeName } from "./labels"
 
 const SRC = resolve(__dirname, "..")
 const files = (d: string): string[] =>
@@ -28,50 +28,22 @@ describe("G4 wording", () => {
       expect(b).toContain("mô phỏng")
       expect(b).toContain("không phải cảnh báo chính thức")
     }
-    expect(STATUS.LIVE.label).toBe("Đang cập nhật liên tục")
   })
 })
 
-describe("texts equal lews_ui/ops.py", () => {
-  // Join Python's implicit string concatenation ("a "\n   "b") so each text is one substring of the file.
-  const ops = readFileSync(resolve(SRC, "../lews_ui/ops.py"), "utf8").replace(/"\s*\n\s*"/g, "")
-  const texts = [
-    ...Object.values(BANNERS), ...Object.values(SOURCE_LINES), ...Object.values(STATUS).map((s) => s.label),
-    ...Object.values(STATUS_VI), ...Object.values(NODE_STATUS), ...Object.values(ALERT_VI), ...Object.values(HEALTH_VI), SUSC,
-  ]
-  it.each(texts)("%s", (t) => expect(ops).toContain(`"${t}"`))
-})
-
-describe("texts equal lews_ui/ops_views/about.py and alerts.py", () => {
-  const joinPy = (p: string) => readFileSync(resolve(SRC, p), "utf8").replace(/"\s*\n\s*f?"/g, "")
-  const aboutPy = joinPy("../lews_ui/ops_views/about.py")
-  const alertsPy = joinPy("../lews_ui/ops_views/alerts.py")
-
-  const aboutTexts = [
-    ...Object.values(ABOUT.headings),
-    ABOUT.what,
-    ...Object.values(ABOUT.diagram).map((s) => s.replace(/\n/g, "\\\\n")),
-    ABOUT.order.map(([t, b]) => (b ? `**${t}**` : t)).join(""),
-    ...Object.values(ABOUT.temp),
-    ...ABOUT.levelHeaders,
-    ABOUT.levelSource.map(([t, c]) => (c ? `\`${t}\`` : t)).join(""),
-    ...ABOUT.ruleHeaders,
-    ...Object.values(ABOUT.ruleLabels),
-    ...ABOUT.paramHeaders,
-    ...Object.values(ABOUT.paramRows),
-    ABOUT.lsa,
-    ...ABOUT.limits,
-  ]
-  it.each(aboutTexts)("about.py contains %s", (t) => expect(aboutPy).toContain(t))
-
-  const ruleJoined = ALERT_RULE("__MIN__", "__CD__")
-    .map(([t, b]) => (b ? `**${t}**` : t))
-    .join("")
-  const alertTexts = [
-    ...ruleJoined.split(/__MIN__|__CD__/),
-    ...Object.values(ALERTS_TEXT),
-  ]
-  it.each(alertTexts)("alerts.py contains %s", (t) => expect(alertsPy).toContain(t))
+// The Streamlit app (lews_ui) keeps its own wording: the two are no longer compared text by text.
+describe("codes of the data stay out of the texts", () => {
+  const CODE = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|\b(?:NORMAL|WARNING|DANGER|WSR|W3|QC|cooldown|dry.run)\b|lsa2_8|\bm1\d_\d/
+  const flat = (x: unknown): string[] =>
+    typeof x === "string" ? [x] : x && typeof x === "object" ? Object.values(x).flatMap(flat) : []
+  it("in banners, states, sources and the two alerts", () => {
+    const shown = [BANNERS, BANNER_MORE, SOURCE_LINES, STATUS, NODE_STATUS, ALERT_VI, HEALTH_VI, AREA, SENSOR, ALERTS_TEXT, ALERT_RULE("Nguy cơ cao", 6), ABOUT.limits].flatMap(flat)
+    expect(shown.filter((t) => CODE.test(t))).toEqual([])
+  })
+  it.each([
+    ["SIM13C_9956", "Nút 9956"], ["LAB_NHAT_01", "Nút thí nghiệm 01"], ["YB_NOW_I6", "Nút giờ hiện tại"],
+    ["YB_NOW_IMERG", "Nút giờ hiện tại (mưa vệ tinh)"], ["YB_REPLAY2017", "Nút phát lại mưa 2017"], ["N1", "N1"], [null, "–"],
+  ])("nodeName(%s) = %s", (id, name) => expect(nodeName(id)).toBe(name))
 })
 
 describe("expandKeys (ops.expand_keys)", () => {

@@ -26,7 +26,7 @@ export function AlertsPage() {
       <h1 className="text-2xl font-semibold">Thông báo</h1>
       <LabAlertBar />
 
-      <Card title="Nút mô phỏng" aside={<span className="text-sm text-muted-foreground">{`${total} ${ALERTS_TEXT.eventUnit}`}</span>}>
+      <Card title={SENSOR.simNodes} aside={<span className="text-sm text-muted-foreground">{`${total} ${ALERTS_TEXT.eventUnit}`}</span>}>
         <div className="flex flex-wrap items-start gap-2">
           {[undefined, ...(facets?.nodes ?? [])].map((id) => (
             <button
@@ -68,7 +68,7 @@ export function AlertsPage() {
         </More>
       </Card>
 
-      <Card title={<>Nút thí nghiệm <Tag>{LAB.real}</Tag></>}>
+      <Card title={<>{LAB.tab} <Tag>{LAB.real}</Tag></>}>
         <LabAlertTable />
       </Card>
     </div>

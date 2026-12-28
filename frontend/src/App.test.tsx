@@ -8,7 +8,7 @@ import type { Status } from "@/api/client"
 import { App } from "./App"
 import { newAlerts } from "./components/useNewAlertToasts"
 import { statusParts } from "./lib/status"
-import { BANNERS } from "./lib/labels"
+import { API_DOWN, BANNERS, STATUS as STATUS_TEXT } from "./lib/labels"
 
 const STATUS: Status = {
   state: "LIVE", server_now_utc: "2026-12-21T05:04:09Z", db: "sqlite", mode: "mixed", replay_now: false,
@@ -41,7 +41,7 @@ describe("layout", () => {
       http.get("*/api/alerts", () => HttpResponse.json(PAGE)),
     )
     renderApp()
-    expect(await screen.findByText("Đang cập nhật liên tục")).toBeInTheDocument()
+    expect(await screen.findByText(STATUS_TEXT.LIVE.label)).toBeInTheDocument()
     expect(screen.getByRole("note")).toHaveTextContent(BANNERS.mixed)
     expect(screen.getByRole("heading", { name: "Tổng quan" })).toBeInTheDocument()
   })
@@ -52,8 +52,8 @@ describe("layout", () => {
       http.get("*/api/alerts", () => HttpResponse.json({ detail: "DB_DOWN" }, { status: 503 })),
     )
     renderApp()
-    await waitFor(() => expect(screen.getByText("không đọc được cơ sở dữ liệu")).toBeInTheDocument(), { timeout: 4000 })
-    expect(screen.getByText("Dịch vụ ngừng")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText("không đọc được dữ liệu")).toBeInTheDocument(), { timeout: 4000 })
+    expect(screen.getByText(STATUS_TEXT.DOWN.label)).toBeInTheDocument()
     expect(screen.getByRole("note")).toHaveTextContent(BANNERS.replay)
   })
 
@@ -64,18 +64,16 @@ describe("layout", () => {
       http.get("*/api/nodes", () => HttpResponse.error()),
     )
     renderApp()
-    await waitFor(() => expect(screen.getByText("Không gọi được máy chủ API")).toBeInTheDocument(), { timeout: 4000 })
+    await waitFor(() => expect(screen.getByText(API_DOWN.label)).toBeInTheDocument(), { timeout: 4000 })
     expect(screen.getByText("chưa có dữ liệu")).toBeInTheDocument()
   })
 })
 
-it("status parts follow ops.status_bar", () => {
+it("status parts", () => {
   expect(statusParts(STATUS)).toEqual([
-    "gói cuối 2 s trước",
-    "dữ liệu đến 01/08/2017 03:10 (giờ VN, tua 1/0,5 giờ dữ liệu mỗi giây)",
-    "YB_NOW_I6: dữ liệu đến 21/12/2026 09:50 (giờ VN), trễ 2 giờ so với hiện tại, theo giờ thật",
-    "YB_NOW_X: chờ mốc mưa",
-    "làm mới lúc 12:04:09",
+    "số đo tới 01/08/2017 03:10",
+    "Nút giờ hiện tại: số đo tới 21/12/2026 09:50, chậm 2 giờ so với hiện tại",
+    "Nút giờ hiện tại: chờ số liệu mưa",
   ])
 })
 

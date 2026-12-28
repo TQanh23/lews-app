@@ -4,7 +4,7 @@ import { Card, More } from "@/components/Card"
 import { DistrictList } from "@/components/DistrictList"
 import { ClassLegend, ProvinceMap } from "@/components/ProvinceMap"
 import { alertedNames } from "@/lib/area"
-import { MAP_MORE, NOT_WARNING, OUTSIDE_SHARE, SOURCE_LINES } from "@/lib/labels"
+import { CLASS_RULE, MAP_MORE, NOT_WARNING, OUTSIDE_SHARE, SOURCE_LINES } from "@/lib/labels"
 
 type Box = [[number, number], [number, number]]
 
@@ -31,7 +31,7 @@ export function MapPage() {
           <div className="flex flex-col gap-2 px-2 pb-1">
             <ClassLegend alerted={alerted.length > 0} />
             <More title={MAP_MORE.title}>
-              <p>{NOT_WARNING}</p>
+              <p>{`${CLASS_RULE} ${NOT_WARNING}`}</p>
               <p>{MAP_MORE.text(OUTSIDE_SHARE)}</p>
               <p>{SOURCE_LINES.site}</p>
             </More>

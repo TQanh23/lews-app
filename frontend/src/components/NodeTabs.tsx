@@ -1,15 +1,13 @@
-import { NavLink } from "react-router"
+import { Link } from "react-router"
 import { useNodes } from "@/api/hooks"
-import { useLabSessions } from "@/api/lab"
 import { LAB, SIM, nodeName } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
-/** Every node, simulated or real, in one row: the real one opens its own page (own rule, no level). */
+/** Every node, simulated or real, in one row: the real one opens its own page (own rule, no level), so its service is not asked here. */
 export function NodeTabs({ selected }: { selected?: string }) {
   const nodes = useNodes().data ?? []
-  const lab = useLabSessions().data?.[0]
   const tab = (to: string, name: string, tag: string, on: boolean, id?: string) => (
-    <NavLink
+    <Link
       key={to}
       to={to}
       title={id}
@@ -18,12 +16,12 @@ export function NodeTabs({ selected }: { selected?: string }) {
     >
       {name}
       <span className="ml-1.5 text-xs font-normal text-muted-foreground">{tag}</span>
-    </NavLink>
+    </Link>
   )
   return (
     <nav aria-label="Chọn nút" className="flex flex-wrap gap-1">
       {nodes.map((n) => tab(`/theo-doi-nut/${encodeURIComponent(n.node_id)}`, nodeName(n.node_id), SIM, n.node_id === selected, n.node_id))}
-      {tab("/nut-that", lab ? nodeName(lab.node_id) : LAB.name, LAB.real, selected === "lab", lab?.node_id)}
+      {tab("/nut-that", LAB.tab, LAB.real, selected === "lab")}
     </nav>
   )
 }

@@ -1,6 +1,6 @@
 import { useAckAlert, useLabAlerts, useLabSession, useLabSessions } from "@/api/lab"
 import { fmt } from "@/lib/format"
-import { LAB } from "@/lib/labels"
+import { LAB, SENSOR } from "@/lib/labels"
 import { vn, vnClock } from "@/lib/time"
 import { Button } from "./ui/button"
 import { useAlarm } from "./useAlarm"
@@ -46,7 +46,7 @@ export function LabSound() {
 }
 
 export function LabAlertTable() {
-  const title = "Cảnh báo của nút thí nghiệm"
+  const title = SENSOR.labAlerts
   const { data } = useLabAlerts()
   return (
     <>

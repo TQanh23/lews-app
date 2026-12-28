@@ -69,6 +69,7 @@ export const LAB = {
   soundOn: "Bật âm báo",
   soundOff: "Tắt âm báo",
   modes: { LIVE: "trực tiếp", REPLAY: "phát lại" },
+  tab: "Nút thí nghiệm",
   messages: {
     OFF: "tắt", PENDING: "đang gửi", DRY_RUN: "chạy thử, không gửi", SENT: "đã gửi", FAILED: "lỗi", INTERRUPTED: "bị ngắt",
   },
@@ -80,7 +81,6 @@ export const LAB = {
   // m17_5: its row among the sensor alerts
   name: "Nút thật",
   real: "đo thật",
-  open: "Cảnh báo thử nghiệm, chờ xác nhận",
   short: "Cảnh báo thử nghiệm",
   off: "Dịch vụ nút thí nghiệm chưa bật",
   offHelp: "Các trang khác không phụ thuộc dịch vụ này. Bật bằng Docker (không dùng Docker: xem README):",
@@ -110,13 +110,9 @@ export const AREA = {
   replayNote:
     "Đang phát lại một tuần đã qua để minh họa. Mưa lấy từ kho lưu trữ, ghép từ những giờ đầu của mỗi lần chạy mô hình " +
     "thời tiết, nên không cho biết dự báo trước 7 ngày đúng tới đâu.",
-  some: (n: number, all: number) => `${n} / ${all} huyện cũ được báo.`,
-  none: (mm: string, h: number) =>
-    `chưa huyện nào có mưa dự báo tới ${mm} mm trong ${h} giờ ở vùng nhạy cảm cao. Điều này không có nghĩa là an toàn.`,
   unknown: (n: number) => `${n} huyện thiếu dữ liệu mưa, chưa kết luận được.`,
   short: { some: (n: number, all: number) => `${n} / ${all} huyện cũ được báo`, none: "Chưa huyện nào được báo", notSafe: "Điều này không có nghĩa là an toàn." },
   top: (x: string, h: number, r: string) => `Mưa ${h} giờ lớn nhất dự báo ${x} mm, ngưỡng báo ${r} mm.`,
-  columns: (h: number) => ["huyện cũ", "cảnh báo tuần", `mưa ${h} giờ lớn nhất (mm)`, "vượt ngưỡng từ (giờ VN)", "vùng nhạy cảm cao: có mưa lớn / cả huyện (km²)"],
   yes: "có thể sạt",
   no: "chưa báo",
   missing: "thiếu dữ liệu",
@@ -134,8 +130,6 @@ export const AREA = {
 } as const
 export const SENSOR = {
   title: "Cảnh báo từ cảm biến",
-  intro:
-    "Mỗi nút tự báo theo số đo của chính nó, không dùng bản đồ nhạy cảm. Nút đo thật có luật và trạng thái riêng.",
   why: {
     NORMAL: "Chưa có dấu hiệu bất thường",
     WARNING: "Đất gần mức ẩm nhất 30 ngày và mưa 72 giờ lớn",
@@ -145,10 +139,11 @@ export const SENSOR = {
     WATCH: "Mức cũ, tính khi còn ghép với bản đồ",
     SPATIAL_UNKNOWN: "Mức cũ, tính khi còn ghép với bản đồ",
   } as Record<string, string>,
-  now: "Cảm biến lúc này",
   alertsNote: "Chỉ gồm cảnh báo từ cảm biến. Cảnh báo khu vực trong tuần nằm ở trang Bản đồ và không gửi tin.",
+  now: "Cảm biến lúc này",
   grouped: "Các lần báo của cùng một nút cách nhau không quá 6 giờ được gộp thành một đợt.",
-  labAlerts: "Cảnh báo của nút thật",
+  simNodes: "Nút mô phỏng",
+  labAlerts: "Cảnh báo của nút thí nghiệm",
 } as const
 
 export const SOURCE_LINES = {
@@ -173,9 +168,6 @@ export const STATUS = {
 // m17_1: the API itself does not answer (not in ops.py: Streamlit reads the database directly).
 export const API_DOWN = { color: "#E74C3C", label: "Không kết nối được máy chủ" } as const
 
-export const STATUS_VI: Record<string, string> = {
-  REQUESTED: "đang khởi động", RUNNING: "đang chạy", FINISHED: "đã chạy hết", STOPPED: "đã dừng", FAILED: "lỗi",
-}
 export const NODE_STATUS: Record<string, string> = {
   REQUESTED: "đang khởi động", RUNNING: "đang nhận dữ liệu", FINISHED: "ngừng nhận dữ liệu",
   STOPPED: "ngừng nhận dữ liệu", FAILED: "lỗi",
@@ -190,10 +182,9 @@ export const HEALTH_VI: Record<string, string> = { VALID: "tốt", DEGRADED: "ch
 export const SUSC = "Mức nhạy cảm của địa hình"
 export const CLASS_VI: Record<string, string> = { High: "Cao", Medium: "Trung bình", Low: "Thấp" }
 
-export const CLASS_RULE: Record<string, string> = { High: "10 % diện tích điểm cao nhất", Medium: "10 % tiếp theo", Low: "phần còn lại" }
+export const CLASS_RULE = "Cao là 10 % diện tích có điểm cao nhất tỉnh, Trung bình là 10 % tiếp theo, Thấp là phần còn lại."
 export const NOT_WARNING = "Đây là mức so sánh giữa các nơi trong tỉnh, không phải mức cảnh báo và không phải xác suất sạt lở."
 export const OUTSIDE_SHARE = "16,6"
-export const PROVINCE = "Toàn tỉnh"
 export const MAP_MORE = {
   title: "Về bản đồ này",
   text: (outside: string) =>
@@ -232,7 +223,6 @@ export const ABOUT = {
     High: "Luật nghiêng: nút nghiêng bất thường",
     UNKNOWN: "Cảm biến lỗi hoặc thiếu số đo, chưa kết luận được",
   },
-  levelHeaders: ["khi", "mức"] as const,
   notifyList: (min: string, h: number | string, cap: string) => [
     `Nút lên mức ${min} trở lên thì soạn một tin.`,
     `Trong ${h} giờ sau đó không soạn lại, trừ khi mức cao hơn.`,
