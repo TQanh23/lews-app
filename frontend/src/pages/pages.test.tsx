@@ -184,15 +184,15 @@ describe("Overview and NodePage", () => {
     renderAt("/theo-doi-nut/N1")
     expect(await screen.findByText(SENSOR.why.WARNING)).toBeInTheDocument()
     expect(screen.queryByText(/lớp nhạy cảm/)).not.toBeInTheDocument()
-    expect(screen.getByText("Mất tín hiệu 1,2 giờ")).toBeInTheDocument()
-    expect(await screen.findByText(/^Độ ẩm đất ở 60 cm \(%\)/)).toBeInTheDocument()
+    expect(screen.getByText(/^Nút mất tín hiệu 1 giờ/)).toBeInTheDocument()
+    expect(await screen.findByText("Độ ẩm đất ở 60 cm (%)")).toBeInTheDocument()
   })
 
   it("selects N2 from ?node=N2 and shows empty state message", async () => {
     setupApi()
     renderAt("/theo-doi-nut?node=N2")
-    const select = (await screen.findByLabelText("Nút")) as HTMLSelectElement
-    expect(select.value).toBe("N2")
+    expect(await screen.findByRole("link", { name: /^N2/ })).toHaveAttribute("aria-current", "page")
+    expect(screen.getByRole("link", { name: /Nút thí nghiệm/ })).toHaveAttribute("href", "/nut-that")
     expect(screen.getByText("Chưa có số đo nào được xử lý.")).toBeInTheDocument()
   })
 })

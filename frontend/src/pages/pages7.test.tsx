@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import type { AlertPage, MapInfo, Meta, Node, Status } from "@/api/client"
 import { App } from "@/App"
-import { ABOUT, ALERT_VI, SOURCE_LINES, type SourceKey } from "@/lib/labels"
+import { ABOUT, ALERT_VI, SOURCE_LINES, STATUS as STATUS_TEXT, type SourceKey } from "@/lib/labels"
 
 vi.mock("@/components/ProvinceMap", () => ({
   ProvinceMap: () => <div data-testid="map" />,
@@ -229,17 +229,17 @@ describe("step 7 pages", () => {
     expect(screen.getByText(/không phải mức cảnh báo và không phải xác suất/)).toBeInTheDocument()
   })
 
-  // G4: the rain source of the map page follows the mode of /api/status, as on the other pages.
+  // G4: the sources in the strip of every page follow the mode of /api/status.
   it.each<[Status["mode"], SourceKey[]]>([
-    ["replay", ["node", "rain", "site"]],
-    ["now", ["node", "rain_now", "site"]],
-    ["mixed", ["node", "rain", "rain_now", "site"]],
-  ])("MapPage source line in %s mode", async (mode, keys) => {
+    ["replay", ["node", "rain", "clock", "site"]],
+    ["now", ["node", "rain_now", "clock_now", "site"]],
+    ["mixed", ["node", "rain", "rain_now", "clock", "clock_now", "site"]],
+  ])("source lines in %s mode", async (mode, keys) => {
     setupApi()
     server.use(http.get("*/api/status", () => HttpResponse.json({ ...STATUS, mode })))
     renderAt("/ban-do")
 
-    await screen.findByText("Đang cập nhật liên tục") // the status has arrived
+    await screen.findByText(STATUS_TEXT.LIVE.label) // the status has arrived
     for (const k of keys) expect(screen.getByText(SOURCE_LINES[k])).toBeInTheDocument()
     if (mode === "replay") expect(document.body).not.toHaveTextContent("mô hình thời tiết")
     else expect(document.body).toHaveTextContent("mô hình thời tiết")

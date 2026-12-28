@@ -1,17 +1,15 @@
 import { NavLink, Outlet, useLocation } from "react-router"
 import { Toaster } from "sonner"
 import { LAB } from "@/lib/labels"
-import { Banner, BannerBox } from "./Banner"
+import { Notice, NoticeBox } from "./Notice"
 import { RouteBoundary } from "./RouteBoundary"
-import { StatusBar } from "./StatusBar"
 import { useNewAlertToasts } from "./useNewAlertToasts"
 
 const PAGES = [
   { path: "/tong-quan", title: "Tổng quan" },
-  { path: "/theo-doi-nut", title: "Theo dõi nút" },
+  { path: "/theo-doi-nut", title: "Nút cảm biến" },
   { path: "/ban-do", title: "Bản đồ" },
   { path: "/thong-bao", title: "Thông báo" },
-  { path: "/nut-that", title: "Nút thật" },
   { path: "/gioi-thieu", title: "Giới thiệu" },
 ] as const
 
@@ -21,37 +19,33 @@ export function Layout() {
   const lab = pathname.startsWith("/nut-that")
   useNewAlertToasts(!lab)
   return (
-    <div className="mx-auto flex min-h-svh max-w-7xl flex-col gap-3 p-4">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <span className="font-semibold">LEWS Yên Bái · hệ thống thử nghiệm</span>
-        <nav className="flex flex-wrap gap-1 text-sm">
-          {PAGES.map((p) => (
-            <NavLink
-              key={p.path}
-              to={p.path}
-              className={({ isActive }) =>
-                `rounded-md px-3 py-1.5 hover:bg-muted ${isActive ? "bg-muted font-medium" : "text-muted-foreground"}`
-              }
-            >
-              {p.title}
-            </NavLink>
-          ))}
-        </nav>
-      </header>
-      {lab ? (
-        <BannerBox text={LAB.banner} />
-      ) : (
-        <>
-          <Banner />
-          <StatusBar />
-        </>
-      )}
-      <main className="flex-1">
-        <RouteBoundary key={pathname.split("/")[1]}>
-          <Outlet />
-        </RouteBoundary>
-      </main>
-      <Toaster position="bottom-right" visibleToasts={3} />
+    <div className="min-h-svh bg-[#f4f5f6]">
+      <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-4 sm:px-6">
+        <header className="flex flex-wrap items-center gap-x-8 gap-y-2">
+          <span className="text-lg font-semibold">LEWS Yên Bái</span>
+          <nav className="flex flex-wrap gap-1 text-sm sm:ml-auto">
+            {PAGES.map((p) => (
+              <NavLink
+                key={p.path}
+                to={p.path}
+                className={({ isActive }) =>
+                  // the real node is one of the sensor nodes in the menu
+                  `rounded-lg px-3 py-2 hover:bg-card ${isActive || (lab && p.path === "/theo-doi-nut") ? "bg-card font-semibold" : "text-muted-foreground"}`
+                }
+              >
+                {p.title}
+              </NavLink>
+            ))}
+          </nav>
+        </header>
+        {lab ? <NoticeBox>{LAB.banner}</NoticeBox> : <Notice />}
+        <main>
+          <RouteBoundary key={pathname.split("/")[1]}>
+            <Outlet />
+          </RouteBoundary>
+        </main>
+        <Toaster position="bottom-right" visibleToasts={3} />
+      </div>
     </div>
   )
 }

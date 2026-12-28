@@ -4,7 +4,6 @@ import { AlertTable } from "@/components/AlertTable"
 import { LabAlertBar, LabAlertTable } from "@/components/LabAlerts"
 import { useLevelName } from "@/components/Names"
 import { MultiSelect } from "@/components/MultiSelect"
-import { SourceLines } from "@/components/SourceLines"
 import { ALERT_RULE, ALERT_VI, ALERTS_TEXT, SENSOR, nodeName } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
@@ -97,7 +96,6 @@ export function AlertsPage() {
 
       <LabAlertTable title={SENSOR.labAlerts} />
 
-      <SourceLines />
     </section>
   )
 }

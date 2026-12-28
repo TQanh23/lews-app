@@ -9,7 +9,6 @@ import { LevelName, NodeName } from "@/components/Names"
 import { NodeTable } from "@/components/NodeTable"
 import { ProvinceMap } from "@/components/ProvinceMap"
 import { ServiceTiles } from "@/components/ServiceTiles"
-import { SourceLines } from "@/components/SourceLines"
 import { Swatches } from "@/components/Swatches"
 import { alertedNames } from "@/lib/area"
 import { AREA, CLASS_VI, SENSOR, SUSC } from "@/lib/labels"
@@ -66,7 +65,6 @@ export function Overview() {
             </span>
             <Swatches items={levelSwatches} />
           </div>
-          <SourceLines keys={["site"]} />
         </div>
         <AreaPanel area={area} />
       </div>
@@ -123,7 +121,6 @@ export function Overview() {
           Chưa có thông báo. Tin được soạn khi một nút lên mức Nguy cơ cao trở lên.
         </p>
       )}
-      <SourceLines />
     </section>
   )
 }
