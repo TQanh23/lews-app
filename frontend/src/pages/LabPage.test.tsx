@@ -216,6 +216,28 @@ describe("Cảnh báo thử nghiệm (m17_3)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tắt âm báo" }))
     expect(close).toHaveBeenCalledOnce()
   })
+
+  it("the sound stays on when another session is chosen and when the service stops", async () => {
+    const beep = { start: vi.fn(), stop: vi.fn(), connect: vi.fn(), loop: false }
+    vi.stubGlobal("AudioContext", class {
+      sampleRate = 100
+      close = vi.fn()
+      createBuffer = () => ({ getChannelData: () => new Float32Array(100) })
+      createBufferSource = () => beep
+    })
+    server.use(...lab([RADIO, REPLAY], { 2: "STILL", 1: "OFFLINE" }, [ALERT]))
+    open("/nut-that")
+    expect(await screen.findByText("Đứng yên")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: LAB.soundOn }))
+    await waitFor(() => expect(beep.start).toHaveBeenCalledOnce())
+    fireEvent.change(screen.getByLabelText("Phiên đo"), { target: { value: "1" } })
+    expect(await screen.findByText("Đã phát xong")).toBeInTheDocument()
+    expect(beep.stop).not.toHaveBeenCalled()
+    server.use(http.get("*/lab-api/*", () => new HttpResponse(null, { status: 502 })))
+    await waitFor(() => expect(screen.getByText(LAB.off)).toBeInTheDocument(), { timeout: 6000 })
+    expect(screen.getByRole("button", { name: LAB.soundOff })).toBeInTheDocument()
+    expect(beep.stop).not.toHaveBeenCalled()
+  }, 10_000)
 })
 
 describe("banner", () => {

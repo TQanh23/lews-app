@@ -20,7 +20,11 @@ export function LabPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-2xl font-semibold">Nút cảm biến</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Nút cảm biến</h1>
+        {/* outside the session: it must not go silent when another session loads or the service stops */}
+        <LabSound />
+      </div>
       <NodeTabs selected="lab" />
       <LabAlertBar />
       {sessions.isError ? (
@@ -36,16 +40,13 @@ export function LabPage() {
       ) : (
         <>
           <Card>
-            <div className="flex flex-wrap items-start justify-between gap-x-12 gap-y-4">
-              <div className="flex items-start gap-4">
-                <span aria-hidden="true" className="mt-1 h-14 w-1.5 rounded-full" style={{ background: state!.color }} />
-                <div>
-                  <p role="status" className="text-2xl font-semibold">{state!.label}</p>
-                  <p className="text-sm">{sourceText(s)}</p>
-                  <p className="text-sm text-muted-foreground">{`Lần đo cuối lúc ${vnClock(s.last_ts_utc)}`}</p>
-                </div>
+            <div className="flex items-start gap-4">
+              <span aria-hidden="true" className="mt-1 h-14 w-1.5 rounded-full" style={{ background: state!.color }} />
+              <div>
+                <p role="status" className="text-2xl font-semibold">{state!.label}</p>
+                <p className="text-sm">{sourceText(s)}</p>
+                <p className="text-sm text-muted-foreground">{`Lần đo cuối lúc ${vnClock(s.last_ts_utc)}`}</p>
               </div>
-              <LabSound />
             </div>
             <p className="text-sm text-muted-foreground">{LAB.cannotTell}</p>
             {s.moisture_mismatch && <p className="text-sm text-amber-900">{LAB.mismatch}</p>}
