@@ -8,7 +8,7 @@ import type { LabAi2, LabAlert, LabSession, LabSessionDetail } from "@/api/lab"
 import { App } from "@/App"
 import { API_DOWN, BANNERS, LAB } from "@/lib/labels"
 
-vi.mock("@/components/ProvinceMap", () => ({ ProvinceMap: () => <div data-testid="map" /> }))
+vi.mock("@/components/ProvinceMap", () => ({ ClassLegend: () => null, ProvinceMap: () => <div data-testid="map" /> }))
 
 const RADIO: LabSession = {
   session_id: 2, source: "radio", transmission: "RADIO", provenance: "PHYSICAL_SENSOR_LAB", node_id: "LAB_NHAT_01",

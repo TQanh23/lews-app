@@ -82,7 +82,6 @@ export const LAB = {
   // m17_5: its row among the sensor alerts
   name: "Nút thật",
   real: "đo thật",
-  open: "Cảnh báo thử nghiệm, chờ xác nhận",
   short: "Cảnh báo thử nghiệm",
   off: "Dịch vụ nút thí nghiệm chưa bật",
   offHelp: "Các trang khác không phụ thuộc dịch vụ này. Bật bằng Docker (không dùng Docker: xem README):",
@@ -103,6 +102,7 @@ export const LAB = {
 // m17_5: the two alerts, each on its own (not in lews_ui: Streamlit shows the sensor one only).
 export const AREA = {
   title: "Khu vực có thể sạt trong 7 ngày tới",
+  titleReplay: "Khu vực được báo, tuần phát lại",
   badge: "Minh họa, chưa kiểm chứng",
   choice: "Tuần",
   now: "7 ngày tới, mưa dự báo",
@@ -110,11 +110,9 @@ export const AREA = {
   replayNote:
     "Đang phát lại một tuần đã qua để minh họa. Mưa lấy từ kho lưu trữ, ghép từ những giờ đầu của mỗi lần chạy mô hình " +
     "thời tiết, nên không cho biết dự báo trước 7 ngày đúng tới đâu.",
-  some: (n: number, all: number) => `${n} / ${all} huyện cũ được báo.`,
-  none: (mm: string, h: number) =>
-    `chưa huyện nào có mưa dự báo tới ${mm} mm trong ${h} giờ ở vùng nhạy cảm cao. Điều này không có nghĩa là an toàn.`,
   unknown: (n: number) => `${n} huyện thiếu dữ liệu mưa, chưa kết luận được.`,
-  columns: (h: number) => ["huyện cũ", "cảnh báo tuần", `mưa ${h} giờ lớn nhất (mm)`, "vượt ngưỡng từ (giờ VN)", "vùng nhạy cảm cao: có mưa lớn / cả huyện (km²)"],
+  short: { some: (n: number, all: number) => `${n} / ${all} huyện cũ được báo`, none: "Chưa huyện nào được báo", notSafe: "Điều này không có nghĩa là an toàn." },
+  top: (x: string, h: number, r: string) => `Mưa ${h} giờ lớn nhất dự báo ${x} mm, ngưỡng báo ${r} mm.`,
   yes: "có thể sạt",
   no: "chưa báo",
   missing: "thiếu dữ liệu",
@@ -143,7 +141,8 @@ export const SENSOR = {
     WATCH: "Mức cũ, tính khi còn ghép với bản đồ",
     SPATIAL_UNKNOWN: "Mức cũ, tính khi còn ghép với bản đồ",
   } as Record<string, string>,
-  alertsNote: "Trang này chỉ có cảnh báo từ cảm biến. Cảnh báo khu vực trong tuần nằm ở trang Tổng quan và không gửi tin.",
+  alertsNote: "Trang này chỉ có cảnh báo từ cảm biến. Cảnh báo khu vực trong tuần nằm ở trang Bản đồ và không gửi tin.",
+  now: "Cảm biến lúc này",
   labAlerts: "Cảnh báo của nút thật",
 } as const
 
@@ -169,9 +168,6 @@ export const STATUS = {
 // m17_1: the API itself does not answer (not in ops.py: Streamlit reads the database directly).
 export const API_DOWN = { color: "#E74C3C", label: "Không kết nối được máy chủ" } as const
 
-export const STATUS_VI: Record<string, string> = {
-  REQUESTED: "đang khởi động", RUNNING: "đang chạy", FINISHED: "đã chạy hết", STOPPED: "đã dừng", FAILED: "lỗi",
-}
 export const NODE_STATUS: Record<string, string> = {
   REQUESTED: "đang khởi động", RUNNING: "đang nhận dữ liệu", FINISHED: "ngừng nhận dữ liệu",
   STOPPED: "ngừng nhận dữ liệu", FAILED: "lỗi",
@@ -186,10 +182,9 @@ export const HEALTH_VI: Record<string, string> = { VALID: "tốt", DEGRADED: "ch
 export const SUSC = "Mức nhạy cảm của địa hình"
 export const CLASS_VI: Record<string, string> = { High: "Cao", Medium: "Trung bình", Low: "Thấp" }
 
-export const CLASS_RULE: Record<string, string> = { High: "10 % diện tích điểm cao nhất", Medium: "10 % tiếp theo", Low: "phần còn lại" }
+export const CLASS_RULE = "Cao là 10 % diện tích có điểm cao nhất tỉnh, Trung bình là 10 % tiếp theo, Thấp là phần còn lại."
 export const NOT_WARNING = "Đây là mức so sánh giữa các nơi trong tỉnh, không phải mức cảnh báo và không phải xác suất sạt lở."
 export const OUTSIDE_SHARE = "16,6"
-export const PROVINCE = "Toàn tỉnh"
 export const MAP_MORE = {
   title: "Về bản đồ này",
   text: (outside: string) =>
