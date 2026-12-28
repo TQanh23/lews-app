@@ -2,7 +2,7 @@ import { useStatus } from "@/api/hooks"
 import { fmt } from "@/lib/format"
 
 const SERVICES = [
-  { name: "simulator", label: "Nguồn dữ liệu nút + gateway" },
+  { name: "simulator", label: "Nhận số đo" },
   { name: "worker", label: "Xử lý và gửi tin" },
 ] as const
 
@@ -20,7 +20,7 @@ export function ServiceTiles() {
               <strong>{label}</strong>
             </div>
             <div className="text-xs text-muted-foreground">
-              {s?.updated_wall != null ? `nhịp tim ${fmt(s.age_s, 0)} s trước` : "chưa chạy"}
+              {s?.updated_wall != null ? `hoạt động ${fmt(s.age_s, 0)} giây trước` : "chưa chạy"}
             </div>
           </div>
         )
@@ -28,10 +28,10 @@ export function ServiceTiles() {
       <div className="rounded-md border px-3 py-2">
         <div>
           <span aria-hidden="true">🗄️ </span>
-          <strong>Cơ sở dữ liệu</strong>
+          <strong>Lưu dữ liệu</strong>
         </div>
-        <div className="text-xs text-muted-foreground">
-          <code>{data?.db ?? "–"}</code>
+        <div className="text-xs text-muted-foreground" title={data?.db}>
+          {data?.db ? "đang hoạt động" : "–"}
         </div>
       </div>
     </div>

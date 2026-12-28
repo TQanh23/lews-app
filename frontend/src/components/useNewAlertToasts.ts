@@ -2,6 +2,8 @@ import { useEffect } from "react"
 import { toast } from "sonner"
 import { useLatestAlerts } from "@/api/hooks"
 import type { Schemas } from "@/api/client"
+import { useLevelName } from "@/components/Names"
+import { nodeName } from "@/lib/labels"
 import { vn } from "@/lib/time"
 
 type Alert = Schemas["Alert"]
@@ -18,6 +20,7 @@ export function newAlerts(seen: Set<string>, items: Alert[]): Alert[] {
 /** ops.status_bar pop-ups: the first load of the tab only remembers what exists; later, at most 3 toasts per poll. */
 export function useNewAlertToasts(enabled: boolean) {
   const { data } = useLatestAlerts()
+  const levelName = useLevelName()
   useEffect(() => {
     if (!enabled) toast.dismiss()
   }, [enabled])
@@ -33,8 +36,8 @@ export function useNewAlertToasts(enabled: boolean) {
     const fresh = newAlerts(seen, items)
     if (!fresh.length) return
     for (const a of fresh.slice(-3))
-      toast(`Tin mới: ${a.level ?? "–"} · nút ${a.node_id ?? "–"} · lúc ${vn(a.ts_utc)}`, { icon: "🔔" })
+      toast(`Tin mới: ${nodeName(a.node_id)} lên mức ${levelName(a.level)} lúc ${vn(a.ts_utc)}`, { icon: "🔔" })
     fresh.forEach((a) => seen.add(key(a)))
     sessionStorage.setItem(KEY, JSON.stringify([...seen]))
-  }, [data, enabled])
+  }, [data, enabled, levelName])
 }

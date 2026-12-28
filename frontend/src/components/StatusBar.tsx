@@ -13,7 +13,7 @@ export function StatusBar() {
     // The API answers 503 when it cannot read the database; anything else means the API itself is unreachable.
     apiDown = !(isAxiosError(error) && error.response?.status === 503)
     detail = !apiDown
-      ? "không đọc được cơ sở dữ liệu"
+      ? "không đọc được dữ liệu"
       : dataUpdatedAt
         ? `dữ liệu hiển thị từ ${vnClock(new Date(dataUpdatedAt).toISOString())}`
         : "chưa có dữ liệu"
@@ -25,7 +25,7 @@ export function StatusBar() {
   }
   const { color, label } = apiDown ? API_DOWN : STATUS[state]
   return (
-    <div role="status" aria-live="polite" className="flex items-center gap-2.5 rounded-md border px-3 py-1.5 text-sm">
+    <div role="status" aria-live="polite" title={data ? `Trang làm mới lúc ${vnClock(data.server_now_utc)}` : undefined} className="flex items-center gap-2.5 rounded-md border px-3 py-1.5 text-sm">
       <span
         aria-hidden="true"
         className={`inline-block size-3 shrink-0 rounded-full ${state === "LIVE" && !isPending ? "lews-pulse" : ""}`}

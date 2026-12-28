@@ -1,5 +1,5 @@
-import { Fragment } from "react"
 import { useMeta, useSensorLevels } from "@/api/hooks"
+import { LevelName, useLevelName } from "@/components/Names"
 import { SourceLines } from "@/components/SourceLines"
 import { Swatches } from "@/components/Swatches"
 import { ABOUT, AREA, SENSOR } from "@/lib/labels"
@@ -22,15 +22,50 @@ function Arrow({ dir }: { dir: "→" | "↓" }) {
   )
 }
 
+function Table({ title, head, rows }: { title: string; head: readonly string[]; rows: readonly (readonly string[])[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <h3 className="font-medium">{title}</h3>
+      <table aria-label={title} className="w-full border-collapse text-left text-sm">
+        <thead>
+          <tr className="border-b text-xs text-muted-foreground">
+            {head.map((h) => (
+              <th key={h} className="py-2 pr-3 font-medium">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.join("|")} className="border-b">
+              {r.map((c, i) => (
+                <td key={i} className="py-1.5 pr-3">{i === 0 ? c : <code className="text-xs">{c}</code>}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export function AboutPage() {
   const { data: meta, isPending, isError } = useMeta()
   const sensorLevels = useSensorLevels()
+  const levelName = useLevelName()
 
   const metaPlaceholder = isPending ? (
     <p className="text-sm text-muted-foreground">Đang tải…</p>
   ) : isError && !meta ? (
     <p className="text-sm text-destructive">Không tải được thông tin cấu hình.</p>
   ) : null
+
+  const p = ABOUT.paramRows
+  const params = [
+    [p.kappa, String(meta?.wsr.kappa ?? "–"), p.yamlSource],
+    [p.rMm, String(meta?.wsr.r_mm ?? "–"), p.yamlSource],
+    [p.qc, p.qcVal, p.qcSource],
+    [p.level, p.levelVal, p.levelSource],
+  ]
 
   return (
     <section className="flex flex-col gap-4">
@@ -48,7 +83,7 @@ export function AboutPage() {
         <p className="text-sm">{ABOUT.what}</p>
         <div
           role="img"
-          aria-label="Sơ đồ chuỗi xử lý từ nút cảm biến qua gateway LoRa, kiểm tra chất lượng, luật thời gian WSR/W3 và mưa 10 phút, ra mức của từng nút và gửi tin cho người vận hành cùng giao diện này."
+          aria-label="Sơ đồ chuỗi xử lý từ nút cảm biến qua gateway LoRa, kiểm tra chất lượng, luật ẩm và mưa, luật nghiêng, ra mức của từng nút và gửi tin cho người vận hành cùng giao diện này."
           className="flex flex-wrap items-end gap-2 pt-1"
         >
           <Box label={ABOUT.diagram.node} />
@@ -86,22 +121,12 @@ export function AboutPage() {
         <h2 className="text-base font-semibold">{ABOUT.headings.levels}</h2>
         {metaPlaceholder ?? (
           <Swatches
-            items={sensorLevels.map((l) => [
-              l.color,
-              <>
-                <strong>{l.code}</strong> ({l.name})
-              </>,
-            ])}
+            items={sensorLevels.map((l) => [l.color, <LevelName code={l.code} />])}
           />
         )}
-        <p className="text-sm">
-          {ABOUT.order.map(([text, bold], i) =>
-            bold ? <strong key={i}>{text}</strong> : <Fragment key={i}>{text}</Fragment>,
-          )}
-        </p>
         {metaPlaceholder ?? (
           <div className="overflow-x-auto">
-            <table aria-label={ABOUT.headings.levels} className="w-full max-w-xl border-collapse text-left text-sm">
+            <table aria-label={ABOUT.headings.levels} className="w-full max-w-3xl border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b text-xs text-muted-foreground">
                   {ABOUT.levelHeaders.map((h) => (
@@ -113,102 +138,28 @@ export function AboutPage() {
                 {SENSOR_CLASSES.map((t) => (
                   <tr key={t} className="border-b">
                     <td className="py-1.5 pr-3">{ABOUT.temp[t]}</td>
-                    <td className="py-1.5">{meta?.sensor_levels[t] ?? "–"}</td>
+                    <td className="py-1.5"><LevelName code={meta?.sensor_levels[t]} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        <p className="text-xs text-muted-foreground">
-          {ABOUT.levelSource.map(([text, code], i) =>
-            code ? <code key={i}>{text}</code> : <Fragment key={i}>{text}</Fragment>,
-          )}
-        </p>
       </div>
 
       <div className="flex flex-col gap-2">
         <h2 className="text-base font-semibold">{ABOUT.headings.notify}</h2>
         {metaPlaceholder ?? (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b text-xs text-muted-foreground">
-                  <th className="py-2 pr-3 font-medium">{ABOUT.ruleHeaders[0]}</th>
-                  <th className="py-2 font-medium">{ABOUT.ruleHeaders[1]}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-b">
-                  <td className="py-1.5 pr-3">{ABOUT.ruleLabels.minLevel}</td>
-                  <td className="py-1.5">{String(meta?.notify.min_level ?? "–")}</td>
-                </tr>
-                <tr className="border-b">
-                  <td className="py-1.5 pr-3">{ABOUT.ruleLabels.cooldown}</td>
-                  <td className="py-1.5">{`${meta?.notify.cooldown_h ?? "–"} ${ABOUT.ruleLabels.cooldownUnit}`}</td>
-                </tr>
-                <tr className="border-b">
-                  <td className="py-1.5 pr-3">{ABOUT.ruleLabels.escalateKey}</td>
-                  <td className="py-1.5">{ABOUT.ruleLabels.escalateVal}</td>
-                </tr>
-                <tr className="border-b">
-                  <td className="py-1.5 pr-3">{ABOUT.ruleLabels.degraded}</td>
-                  <td className="py-1.5">
-                    {meta?.notify.notify_degraded ? ABOUT.ruleLabels.degradedOn : ABOUT.ruleLabels.degradedOff}
-                  </td>
-                </tr>
-                <tr className="border-b">
-                  <td className="py-1.5 pr-3">{ABOUT.ruleLabels.cap}</td>
-                  <td className="py-1.5">{String(meta?.notify.max_messages_per_run ?? "–")}</td>
-                </tr>
-                <tr className="border-b">
-                  <td className="py-1.5 pr-3">{ABOUT.ruleLabels.channelKey}</td>
-                  <td className="py-1.5">{ABOUT.ruleLabels.channelVal}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {ABOUT.notifyList(
+              levelName(meta?.notify.min_level as string | undefined),
+              String(meta?.notify.cooldown_h ?? "–"),
+              String(meta?.notify.max_messages_per_run ?? "–"),
+            ).map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
         )}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold">{ABOUT.headings.params}</h2>
-        {metaPlaceholder ?? (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b text-xs text-muted-foreground">
-                  <th className="py-2 pr-3 font-medium">{ABOUT.paramHeaders[0]}</th>
-                  <th className="py-2 pr-3 font-medium">{ABOUT.paramHeaders[1]}</th>
-                  <th className="py-2 font-medium">{ABOUT.paramHeaders[2]}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-b">
-                  <td className="py-1.5 pr-3">{ABOUT.paramRows.kappa}</td>
-                  <td className="py-1.5 pr-3">{String(meta?.wsr.kappa ?? "–")}</td>
-                  <td className="py-1.5">{ABOUT.paramRows.yamlSource}</td>
-                </tr>
-                <tr className="border-b">
-                  <td className="py-1.5 pr-3">{ABOUT.paramRows.rMm}</td>
-                  <td className="py-1.5 pr-3">{String(meta?.wsr.r_mm ?? "–")}</td>
-                  <td className="py-1.5">{ABOUT.paramRows.yamlSource}</td>
-                </tr>
-                <tr className="border-b">
-                  <td className="py-1.5 pr-3">{ABOUT.paramRows.qc}</td>
-                  <td className="py-1.5 pr-3">{ABOUT.paramRows.qcVal}</td>
-                  <td className="py-1.5">{ABOUT.paramRows.qcSource}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold">{ABOUT.headings.sources}</h2>
-        <SourceLines keys={["node", "rain", "clock", "site"]} />
-        <p className="text-sm">{ABOUT.lsa}</p>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -219,6 +170,19 @@ export function AboutPage() {
           ))}
         </ul>
       </div>
+
+      <div className="flex flex-col gap-2">
+        <SourceLines keys={["node", "rain", "clock", "site"]} open />
+        <p className="text-xs text-muted-foreground">{ABOUT.lsa}</p>
+      </div>
+
+      <details className="rounded-md border px-4 py-3 text-sm">
+        <summary className="cursor-pointer font-medium">{ABOUT.headings.tech}</summary>
+        <div className="mt-3 flex flex-col gap-4">
+          <Table title={ABOUT.headings.codes} head={ABOUT.codeHeaders} rows={[...(meta?.levels ?? []).map((l) => [levelName(l.code), l.code]), ...ABOUT.codes]} />
+          <Table title={ABOUT.headings.params} head={ABOUT.paramHeaders} rows={params} />
+        </div>
+      </details>
     </section>
   )
 }

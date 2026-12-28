@@ -13,6 +13,7 @@ import {
 } from "recharts"
 import type { LevelInfo, States } from "@/api/client"
 import { fmt } from "@/lib/format"
+import { PROVENANCE_VI } from "@/lib/labels"
 import { parseUtc, vnShort } from "@/lib/time"
 
 export function levelRuns(ts: number[], level: string[]): { x1: number; x2: number; level: string }[] {
@@ -54,12 +55,14 @@ export function NodeChart({ s, levels }: { s: States; levels: Record<string, Lev
     }
   }, [s])
 
-  const rainProv = s.rain_provenance ?? "–"
+  const prov = s.rain_provenance ?? "–"
+  const rain = PROVENANCE_VI[prov] ?? prov
+  const sim = PROVENANCE_VI.SIMULATED_SENSOR
 
   return (
     <div className="flex flex-col gap-2">
       <div>
-        <div className="text-xs font-medium">Độ ẩm đất 60 cm (sau QC) · SIMULATED_SENSOR</div>
+        <div className="text-xs font-medium" title="SIMULATED_SENSOR">{`Độ ẩm đất ở 60 cm (%), chấm tím: luật ẩm và mưa đang báo · ${sim}`}</div>
         <ResponsiveContainer width="100%" height={170}>
           <LineChart data={rows} syncId="node" margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <XAxis {...xAxisProps} hide />
@@ -69,7 +72,7 @@ export function NodeChart({ s, levels }: { s: States; levels: Record<string, Lev
             <Line
              
               dataKey="wsr60"
-              name="WSR bật"
+              name="Luật ẩm và mưa báo"
               stroke="none"
               dot={{ r: 2, fill: "#542788", stroke: "#542788" }}
               connectNulls={false}
@@ -81,7 +84,7 @@ export function NodeChart({ s, levels }: { s: States; levels: Record<string, Lev
       </div>
 
       <div>
-        <div className="text-xs font-medium">{`Mưa 10 phút (mm) · ${rainProv}`}</div>
+        <div className="text-xs font-medium" title={prov}>{`Mưa mỗi 10 phút (mm) · ${rain}`}</div>
         <ResponsiveContainer width="100%" height={90}>
           <BarChart data={rows} syncId="node" barCategoryGap={0} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <XAxis {...xAxisProps} hide />
@@ -94,21 +97,21 @@ export function NodeChart({ s, levels }: { s: States; levels: Record<string, Lev
       </div>
 
       <div>
-        <div className="text-xs font-medium">{`Mưa 72 h (mm), vạch r = 80 mm · ${rainProv}`}</div>
+        <div className="text-xs font-medium" title={prov}>{`Mưa cộng 72 giờ (mm), vạch đỏ: ngưỡng 80 mm · ${rain}`}</div>
         <ResponsiveContainer width="100%" height={90}>
           <LineChart data={rows} syncId="node" margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <XAxis {...xAxisProps} hide />
             <YAxis width={44} tick={{ fontSize: 11 }} />
             <Tooltip labelFormatter={fmtLabel} formatter={fmtTip} />
             <ReferenceLine y={80} stroke="#B2182B" strokeDasharray="4 4" />
-            <Line dataKey="r72" name="Mưa 72 h" stroke="#053061" dot={false} isAnimationActive={false} />
+            <Line dataKey="r72" name="Mưa 72 giờ" stroke="#053061" dot={false} isAnimationActive={false} />
             {lastT != null && <ReferenceLine x={lastT} stroke="#333" strokeDasharray="2 2" />}
           </LineChart>
         </ResponsiveContainer>
       </div>
 
       <div>
-        <div className="text-xs font-medium">Nghiêng (°) · SIMULATED_SENSOR</div>
+        <div className="text-xs font-medium" title="SIMULATED_SENSOR">{`Độ nghiêng (°) · ${sim}`}</div>
         <ResponsiveContainer width="100%" height={90}>
           <LineChart data={rows} syncId="node" margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <XAxis {...xAxisProps} hide />

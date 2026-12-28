@@ -42,7 +42,7 @@ export function LabPage() {
             <option value="">Mới nhất</option>
             {sessions.data.map((x) => (
               <option key={x.session_id} value={x.session_id}>
-                {`#${x.session_id} · ${vn(x.first_ts_utc)} · ${x.transmission === "RADIO" ? "LoRa" : "phát lại"} · ${x.n_packets} gói`}
+                {`#${x.session_id} · ${vn(x.first_ts_utc)} · ${x.transmission === "RADIO" ? "LoRa" : "phát lại"} · ${x.n_packets} lần đo`}
               </option>
             ))}
           </select>
@@ -64,11 +64,11 @@ export function LabPage() {
                 <dd className="font-medium">{sourceText(s)}</dd>
               </div>
               <div className="rounded-md border px-3 py-2">
-                <dt className="text-xs text-muted-foreground">Gói nhận / mất</dt>
+                <dt className="text-xs text-muted-foreground">Số đo nhận / mất</dt>
                 <dd className="font-medium">{`${s.n_packets} / ${s.n_lost}`}</dd>
               </div>
               <div className="rounded-md border px-3 py-2">
-                <dt className="text-xs text-muted-foreground">Gói cuối (giờ VN)</dt>
+                <dt className="text-xs text-muted-foreground">Lần đo cuối (giờ VN)</dt>
                 <dd className="font-medium">{`${vn(s.last_ts_utc).split(" ")[0]} ${vnClock(s.last_ts_utc)}`}</dd>
               </div>
             </dl>
@@ -82,16 +82,14 @@ export function LabPage() {
               <table aria-label="Các đợt dịch chuyển nhanh" className="w-full max-w-xl border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b text-xs text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">gói đầu</th>
                     <th className="py-2 pr-3 font-medium">từ (giờ VN)</th>
                     <th className="py-2 pr-3 font-medium">đến</th>
-                    <th className="py-2 font-medium">đổi nhiều nhất trong 20 s (°)</th>
+                    <th className="py-2 font-medium">đổi nhiều nhất trong 20 giây (°)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {s.episodes.map((e) => (
                     <tr key={e.start_utc} className="border-b">
-                      <td className="py-1.5 pr-3">{e.packet_seq}</td>
                       <td className="py-1.5 pr-3">{vnClock(e.start_utc)}</td>
                       <td className="py-1.5 pr-3">{vnClock(e.end_utc)}</td>
                       <td className="py-1.5">{fmt(e.max_change_deg, 2)}</td>

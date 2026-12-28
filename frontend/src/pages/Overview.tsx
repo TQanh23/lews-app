@@ -1,16 +1,18 @@
+import type { ReactNode } from "react"
 import type { Node } from "@/api/client"
 import { useAreaBulletin, useLatestAlerts, useLevels, useMapInfo, useNodes, useSensorLevels } from "@/api/hooks"
 import { AlertTable } from "@/components/AlertTable"
 import { AreaHeading, AreaPanel } from "@/components/AreaPanel"
 import { LabAlertBar } from "@/components/LabAlerts"
 import { LevelBadge } from "@/components/LevelBadge"
+import { LevelName, NodeName } from "@/components/Names"
 import { NodeTable } from "@/components/NodeTable"
 import { ProvinceMap } from "@/components/ProvinceMap"
 import { ServiceTiles } from "@/components/ServiceTiles"
 import { SourceLines } from "@/components/SourceLines"
 import { Swatches } from "@/components/Swatches"
 import { alertedNames } from "@/lib/area"
-import { AREA, SENSOR, SUSC } from "@/lib/labels"
+import { AREA, CLASS_VI, SENSOR, SUSC } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
 function pickWorst(active: Node[], levels: ReturnType<typeof useLevels>): Node | null {
@@ -35,8 +37,8 @@ export function Overview() {
   const mapInfo = useMapInfo().data
   const alerts = useLatestAlerts().data
 
-  const classSwatches: [string, string][] = Object.entries(mapInfo?.class_colors ?? {}).map(([k, v]) => [v.color, k])
-  const levelSwatches: [string, string][] = useSensorLevels().map((l) => [l.color, `${l.code} (${l.name})`])
+  const classSwatches: [string, ReactNode][] = Object.entries(mapInfo?.class_colors ?? {}).map(([k, v]) => [v.color, <span title={k}>{CLASS_VI[k] ?? k}</span>])
+  const levelSwatches: [string, ReactNode][] = useSensorLevels().map((l) => [l.color, <LevelName code={l.code} />])
 
   const active = (nodes ?? []).filter((n) => n.run_status === "RUNNING")
   const worst = pickWorst(active, levels)
@@ -53,7 +55,7 @@ export function Overview() {
           <ProvinceMap nodes={nodes ?? []} levels={levels} height={460} alerted={alertedNames(area.bulletin)} />
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <span>
-              <strong>{SUSC}</strong> (nền):
+              <strong>{SUSC}</strong>:
             </span>
             <Swatches items={classSwatches} />
           </div>
@@ -81,7 +83,7 @@ export function Overview() {
           <ServiceTiles />
           {!nodes?.length ? (
             <div className="rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-              Chưa có nút nào gửi dữ liệu. Khi dịch vụ nguồn dữ liệu chạy (docker compose up), nút đầu tiên xuất hiện sau
+              Chưa có nút nào gửi dữ liệu. Khi hệ thống bắt đầu nhận số đo, nút đầu tiên xuất hiện sau
               vài giây.
             </div>
           ) : (
@@ -95,15 +97,15 @@ export function Overview() {
               <div className="rounded-md border p-3">
                 {worst?.state && (
                   <LevelBadge level={worst.state.level} when={worst.state.ts_utc} levels={levels} size={20}>
-                    mức cao nhất, nút {worst.node_id}
+                    mức cao nhất, <NodeName id={worst.node_id} />
                   </LevelBadge>
                 )}
               </div>
               <div
                 className="rounded-md border p-3"
-                title="Số nút đang chạy mà gói cuối cách đây từ 1 giờ dữ liệu trở lên"
+                title="Số nút đang chạy mà số đo cuối cách đây từ 1 giờ trở lên"
               >
-                <div className="text-xs text-muted-foreground">Mất tín hiệu ≥ 1 h</div>
+                <div className="text-xs text-muted-foreground">Nút mất tín hiệu từ 1 giờ</div>
                 <div className="mt-1 text-2xl font-semibold">{silentCount}</div>
               </div>
             </div>
@@ -111,14 +113,14 @@ export function Overview() {
         </div>
       )}
       {/* the real node stays in the table when the API of the other nodes does not answer */}
-      <NodeTable nodes={nodes ?? []} levels={levels} />
+      <NodeTable nodes={nodes ?? []} />
 
       <h3 className="text-base font-semibold">Thông báo gần nhất</h3>
       {latestAlerts.length > 0 && alerts ? (
         <AlertTable items={latestAlerts} serverNow={alerts.server_now_utc} variant="overview" />
       ) : (
         <p className="text-xs text-muted-foreground">
-          Chưa có thông báo. Tin được tạo khi mức của một nút lên WARNING trở lên.
+          Chưa có thông báo. Tin được soạn khi một nút lên mức Nguy cơ cao trở lên.
         </p>
       )}
       <SourceLines />

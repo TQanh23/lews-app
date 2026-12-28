@@ -17,10 +17,10 @@ export function LabAi2Panel({ id }: { id: number }) {
     body = (
       <>
         <p className="text-sm">
-          Gói cuối: <b>{last}</b>
+          Lần đo cuối: lớp <b>{last}</b>
           {` (xác suất ${fmt(data.proba[last][n - 1], 2)}, lúc ${vnClock(data.ts_utc[n - 1])}). ${LAB.ai2.domain(data.in_domain.filter((x) => !x).length, n)}`}
         </p>
-        <div role="img" aria-label="Lớp AI2 theo từng gói" className="flex h-6 w-full overflow-hidden rounded-sm border">
+        <div role="img" aria-label="Lớp AI2 theo từng lần đo" className="flex h-6 w-full overflow-hidden rounded-sm border">
           {data.label.map((c, i) => (
             <span
               key={data.ts_utc[i]}
@@ -30,11 +30,11 @@ export function LabAi2Panel({ id }: { id: number }) {
             />
           ))}
         </div>
-        <ul aria-label="Số gói theo lớp AI2" className="flex flex-wrap gap-4 text-xs">
+        <ul aria-label="Số lần đo theo lớp AI2" className="flex flex-wrap gap-4 text-xs">
           {CLASSES.map((c) => (
             <li key={c} className="flex items-center gap-1.5">
               <span aria-hidden="true" className="inline-block size-3 rounded-sm border" style={{ background: LAB.ai2.colors[c] }} />
-              {`${c}: ${data.label.filter((x) => x === c).length} gói`}
+              {`${c}: ${data.label.filter((x) => x === c).length} lần đo`}
             </li>
           ))}
         </ul>

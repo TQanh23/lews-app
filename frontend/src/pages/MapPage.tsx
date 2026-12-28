@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react"
 import { useAreaBulletin, useDistricts, useLevels, useMapInfo, useNodes, useSensorLevels } from "@/api/hooks"
 import { AreaHeading, AreaPanel } from "@/components/AreaPanel"
+import { LevelName, NodeName } from "@/components/Names"
 import { ProvinceMap } from "@/components/ProvinceMap"
 import { SourceLines } from "@/components/SourceLines"
 import { Swatches } from "@/components/Swatches"
 import { alertedNames } from "@/lib/area"
-import { AREA, CLASS_RULE, DISTRICT_NOTE, NOT_WARNING, OUTSIDE_SHARE, PROVINCE, SUSC } from "@/lib/labels"
+import { AREA, CLASS_RULE, CLASS_VI, MAP_MORE, NOT_WARNING, OUTSIDE_SHARE, PROVINCE, SUSC } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
 interface DistrictOption {
@@ -60,7 +61,7 @@ export function MapPage() {
                 id="district-select"
                 value={district}
                 onChange={(e) => setDistrict(e.target.value)}
-                title="Khung bản đồ theo ranh giới huyện cũ (GAUL 2015). Phóng to (zoom ≥ 11) để thấy ảnh 30 m."
+                title="Khung bản đồ theo ranh giới huyện cũ"
                 className="rounded-md border bg-background px-2.5 py-1.5 text-sm"
               >
                 <option value={PROVINCE}>{PROVINCE}</option>
@@ -77,26 +78,23 @@ export function MapPage() {
             <div className="flex flex-col gap-2">
               <ProvinceMap nodes={nodes ?? []} levels={levels} height={560} fit={fit} legendOpen alerted={alertedNames(area.bulletin)} />
               {mapInfo && (
-                <p className="text-xs text-muted-foreground">
-                  {`Nền: ${SUSC}, lsa2_8 Yên Bái, chiếu WGS84, giảm độ phân giải ${mapInfo.downscale_factor}× (m16_1 D7); không dùng bản đồ nền trực tuyến.`}
-                  {mapInfo.hi
-                    ? ` Phóng to tới zoom ≥ ${mapInfo.hi.zoom_min} thì nền đổi sang ảnh 30 m gốc (m16_11).`
-                    : ""}
-                  {districtOptions.length > 0 ? ` ${DISTRICT_NOTE}` : ""}
-                </p>
+                <details className="text-xs text-muted-foreground">
+                  <summary className="cursor-pointer">{MAP_MORE.title}</summary>
+                  <p className="mt-1">{MAP_MORE.text(OUTSIDE_SHARE)}</p>
+                </details>
               )}
             </div>
 
             <div className="flex flex-col gap-3 text-sm">
               <div className="flex flex-col gap-1">
                 <div>
-                  <strong>{SUSC}</strong> (nền, lsa2_8)
+                  <strong>{SUSC}</strong>
                 </div>
                 {classEntries.map(([k, v]) => (
-                  <Swatches key={k} items={[[v.color, `${k}: ${CLASS_RULE[k] ?? ""}`]]} />
+                  <Swatches key={k} items={[[v.color, <span title={k}>{`${CLASS_VI[k] ?? k}: ${CLASS_RULE[k] ?? ""}`}</span>]]} />
                 ))}
                 <p className="mt-1 text-[0.8em] text-muted-foreground">
-                  {`${NOT_WARNING} Nhạt hơn: ngoài miền huấn luyện (${OUTSIDE_SHARE} % diện tích hợp lệ, kém tin cậy hơn). Trống: nước (hồ Thác Bà, sông Hồng) hoặc thiếu dữ liệu. Nền dùng lại vài màu của mức nút (m16_1 D7) nhưng không phải mức của nút.`}
+                  {NOT_WARNING}
                 </p>
               </div>
 
@@ -107,7 +105,7 @@ export function MapPage() {
                   <strong>Mức của nút</strong> (vòng tròn viền đen)
                 </div>
                 {sensorLevels.map((l) => (
-                  <Swatches key={l.code} items={[[l.color, `${l.code} (${l.name})`]]} />
+                  <Swatches key={l.code} items={[[l.color, <LevelName code={l.code} />]]} />
                 ))}
               </div>
 
@@ -122,8 +120,8 @@ export function MapPage() {
                   <tbody>
                     {(nodes ?? []).map((n) => (
                       <tr key={n.node_id} className="border-b">
-                        <td className="py-1.5 pr-3">{n.node_id}</td>
-                        <td className="py-1.5">{n.state?.level ?? "–"}</td>
+                        <td className="py-1.5 pr-3"><NodeName id={n.node_id} tag /></td>
+                        <td className="py-1.5"><LevelName code={n.state?.level} /></td>
                       </tr>
                     ))}
                   </tbody>
