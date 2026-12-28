@@ -56,7 +56,7 @@ pydantic_core==2.50.5
 pydeck==0.9.4
 pyee==14.0.0
 pyflakes==4.1.0
-Pygments==2.21.0
+Pygments==2.21.1
 pyparsing==3.3.4
 pyproj==3.8.0
 pytest==9.2.0
