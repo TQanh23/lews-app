@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 import { MemoryRouter } from "react-router"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import type { LabAlert, LabSession, LabSessionDetail } from "@/api/lab"
+import type { LabAi2, LabAlert, LabSession, LabSessionDetail } from "@/api/lab"
 import { App } from "@/App"
 import { BANNERS, LAB } from "@/lib/labels"
 
@@ -36,9 +36,14 @@ const ALERT: LabAlert = {
   alert_id: 5, session_id: 2, node_id: "LAB_NHAT_01", mode: "LIVE", packet_seq: 7, change_deg: 0.5234, message_status: "OFF",
   ts_utc: "2026-12-24T07:44:58.300Z", raised_at: "2026-12-24T07:44:59.000Z", acked_at: null,
 }
+const AI2: LabAi2 = {
+  status: "OK", ts_utc: [RADIO.first_ts_utc, RADIO.last_ts_utc], label: ["Normal", "Warning"],
+  proba: { Normal: [0.9, 0.2], Warning: [0.1, 0.7], Critical: [0, 0.1] }, in_domain: [false, false],
+}
 const lab = (sessions: LabSession[], states: Record<number, LabSessionDetail["state"]>, alerts: LabAlert[] = []) => [
   http.get("*/lab-api/alerts", () => HttpResponse.json(alerts)),
   http.get("*/lab-api/sessions", () => HttpResponse.json(sessions)),
+  http.get("*/lab-api/sessions/:id/ai2", () => HttpResponse.json({ status: "OFF" })),
   http.get("*/lab-api/sessions/:id", ({ params }) => {
     const s = sessions.find((x) => x.session_id === Number(params.id))!
     return HttpResponse.json(detail(s, states[s.session_id]))
@@ -97,6 +102,26 @@ describe("Nút thật", () => {
     server.use(...lab([], {}))
     open("/nut-that")
     expect(await screen.findByText(LAB.empty)).toBeInTheDocument()
+  })
+})
+
+describe("AI2 chạy song song (m17_6)", () => {
+  it("shows the class of the last packet, the counts and the limits, and raises nothing", async () => {
+    server.use(http.get("*/lab-api/sessions/2/ai2", () => HttpResponse.json(AI2)), ...lab([RADIO], { 2: "STILL" }))
+    const { container } = open("/nut-that")
+    const panel = await screen.findByRole("region", { name: LAB.ai2.title })
+    await waitFor(() => expect(panel).toHaveTextContent("Gói cuối: Warning (xác suất 0,70, lúc 09:00:30). 2/2 gói nằm ngoài miền"))
+    expect(within(panel).getByRole("list")).toHaveTextContent("Normal: 1 góiWarning: 1 góiCritical: 0 gói")
+    expect(panel).toHaveTextContent(LAB.ai2.note)
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/NORMAL|ADVISORY|WATCH|WARNING|DANGER/)
+  })
+
+  it("the page works as before when AI2 is off or broken", async () => {
+    server.use(http.get("*/lab-api/sessions/2/ai2", () => new HttpResponse(null, { status: 500 })), ...lab([RADIO], { 2: "MOVING" }))
+    open("/nut-that")
+    expect(await screen.findByText("Đang dịch chuyển nhanh")).toBeInTheDocument()
+    expect(await screen.findByText(LAB.ai2.off, undefined, { timeout: 4000 })).toBeInTheDocument()
   })
 })
 

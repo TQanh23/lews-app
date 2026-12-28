@@ -1,8 +1,9 @@
-"""python -m lews.lab {serve,bridge,replay} (m17_2).
+"""python -m lews.lab {serve,bridge,replay,ai2} (m17_2, m17_6).
 
 serve   the lab service (uvicorn, 127.0.0.1:8700; Docker: --host 0.0.0.0)
 bridge  copies new packets from Anh Nhat's server.js: --source http://<machine>:5000 (or LEWS_LAB_SOURCE)
 replay  plays a measured CSV again: replay results/lab/run3_2212.csv --speed 10
+ai2     AI2 of Anh Nhat in shadow (127.0.0.1:8701); needs scikit-learn and results/lab/ai2/best_landslide_classifier.joblib
 """
 import argparse
 import os
@@ -16,6 +17,9 @@ def main(argv=None):
     s = sub.add_parser("serve")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8700)
+    m = sub.add_parser("ai2")
+    m.add_argument("--host", default="127.0.0.1")
+    m.add_argument("--port", type=int, default=8701)
     b = sub.add_parser("bridge")
     b.add_argument("--source", default=os.environ.get("LEWS_LAB_SOURCE"))
     b.add_argument("--every", type=float, default=2.0)
@@ -30,6 +34,11 @@ def main(argv=None):
 
         from lews.lab.service import create_app
         uvicorn.run(create_app(), host=a.host, port=a.port, log_level="info")
+    elif a.cmd == "ai2":
+        import uvicorn
+
+        from lews.lab import ai2
+        uvicorn.run(ai2.create_app(), host=a.host, port=a.port, log_level="info")
     elif a.cmd == "bridge":
         if not a.source:
             ap.error("bridge needs the address of server.js: --source http://<machine>:5000, or LEWS_LAB_SOURCE in .env "

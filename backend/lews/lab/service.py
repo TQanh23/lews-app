@@ -5,6 +5,7 @@ POST /api/sensor            201 ok, 200 duplicate, 400 with the reason. JSON of 
                             X-LEWS-Age: seconds since server.js received it (default 0). Every other field is ignored,
                             predictedPorePressureKpa and measurementTime ("TIME_ERROR") included.
 GET /lab-api/health, /lab-api/sessions, /lab-api/sessions/{id}, /lab-api/alerts
+GET /lab-api/sessions/{id}/ai2  m17_6: AI2 of Anh Nhat in shadow, asked for on read (lews.lab.ai2); no alert reads it
 POST /lab-api/alerts/{id}/ack   m17_3: the only write of the page
 Run: python -m lews.lab serve (port 8700). No login: publish it only on 127.0.0.1 or inside the lab network.
 """
@@ -17,7 +18,7 @@ from fastapi import BackgroundTasks, Body, FastAPI, Header, HTTPException, Reque
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from lews.lab import core, message
+from lews.lab import ai2, core, message
 from lews.lab.store import Store, utc
 
 CONFIG = Path(__file__).resolve().parents[2] / "config" / "lab_node.yaml"
@@ -122,6 +123,18 @@ def create_app(url: str = None, channel=None) -> FastAPI:
                 "ts_utc": [ts(t) for t, _ in tilt], "moisture_pct": moisture, "soil_adc": [r["soil_adc"] for r in rows],
                 "tilt_deg": [x for _, x in tilt], "tilt_change": change,
                 "dynamic_rms_g": [r["dynamic_rms_g"] for r in rows]}
+
+    @app.get("/lab-api/sessions/{session_id}/ai2")
+    def session_ai2(session_id: int):
+        found = store.sessions(session_id=session_id)
+        if not found:
+            raise HTTPException(404, detail="session")
+        rows = store.packets(session_id)[-ai2.MAX_ROWS:]
+        out = ai2.ask(rows)
+        if out is None:
+            return {"status": "OFF"}
+        return {"status": "OK", "role": "SHADOW", "ts_utc": [iso(found[0]["boot_epoch"] + r["window_end_ms"] / 1000) for r in rows],
+                "packet_seq": [r["packet_seq"] for r in rows], "window_end_ms": [r["window_end_ms"] for r in rows], **out}
 
     @app.get("/lab-api/alerts")
     def alerts():
