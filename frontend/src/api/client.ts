@@ -26,5 +26,5 @@ export const getArea = () => api.get<Area>("/area").then((r) => r.data)
 export const getMapInfo = () => api.get<MapInfo>("/map").then((r) => r.data)
 export const getDistricts = () => api.get<FeatureCollection>("/map/districts").then((r) => r.data)
 export const getAlerts = (
-  params: { limit?: number; node_id?: string; run_id?: number; status?: string; include_backfill?: boolean; cursor?: string } = {},
+  params: { limit?: number; node_id?: string; run_id?: number; runs?: "latest" | "earlier"; status?: string; include_backfill?: boolean; cursor?: string } = {},
 ) => api.get<AlertPage>("/alerts", { params }).then((r) => r.data)
