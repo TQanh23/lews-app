@@ -5,8 +5,9 @@
 # Backend (image lews-backend, backend/Dockerfile): `loader` migrates PostgreSQL and loads the m16_1 pack (m16_4);
 # `simulator` + `worker` run the live loop (m16_12): simulated node -> QC -> health -> WSR -> sensor level (m17_5) -> test notifications;
 # `rainfeed` fetches the hourly Open-Meteo rain of the node point (m16_16, weather-model data, no key); `ai` serves R7
-# of m14_7 (backend/Dockerfile.ai, http://127.0.0.1:8600/docs) and `ai_shadow` scores the live node through it (table
-# ai_score, OUT_OF_DOMAIN, shadow only: nothing in the warning chain reads it).
+# of m14_7 (backend/Dockerfile.ai, http://127.0.0.1:8600/docs). m17_7: it is the main forecast of the simulated node
+# HYD_AI_2025, asked by `worker`, which falls back to WSR when `ai` does not answer. `ai_shadow` scores the other live
+# nodes through it (table ai_score, OUT_OF_DOMAIN, shadow only: nothing in the warning chain reads it).
 # Frontend (image lews-frontend, frontend/Dockerfile): `ops` = operator app (Tổng quan, Theo dõi nút, Thông báo,
 # Giới thiệu), reads the live tables only. The dev app (run control, Mô phỏng, m16_1 research pages) is in lews-system.
 # m17_1: `api` = read-only API of the React operator app (lews.api, image lews-backend, http://127.0.0.1:8000/docs):
@@ -105,7 +106,7 @@ services:
 
   simulator:
     <<: *backend
-    command: ["python", "-m", "lews.live", "simulator", "--autostart", "${LEWS_LIVE_AUTOSTART-DEMO_I6,NOW_OPENMETEO}", "--autostart-loop"]
+    command: ["python", "-m", "lews.live", "simulator", "--autostart", "${LEWS_LIVE_AUTOSTART-HYD_AI_2025,DEMO_I6,NOW_OPENMETEO}", "--autostart-loop"]
     environment:
       <<: *app-env
       LEWS_LIVE_AUTOSTART_SEND: ${LEWS_LIVE_AUTOSTART_SEND:-0}
@@ -154,10 +155,12 @@ services:
     <<: *backend
     command: ["python", "-m", "lews.live", "worker", "--send"]
     env_file: .env  # LEWS_NOTIFY_SEND, LEWS_LIVE_CHANNEL, SMSGW_* / ZALO_* (never in the image)
-    environment: *app-env
+    environment:
+      <<: *app-env
+      LEWS_AI_URL: http://ai:8600
     volumes:
       - ./backend/results/m16_12:/app/backend/results/m16_12  # send log m16_12_send_log.jsonl
-    depends_on:
+    depends_on:  # not on `ai` (m17_7): without it the worker runs on WSR
       loader:
         condition: service_completed_successfully
     restart: unless-stopped

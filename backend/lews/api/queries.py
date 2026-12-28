@@ -18,8 +18,9 @@ from lews.live.store import LIVE_ALERT, LIVE_RUN, Store, now, utc
 from lews.packs import data
 
 WINDOW_DAYS = (3, 7, 14, 60)
-STATE_COLS = ["ts_utc", "value_60", "rain_10min", "rain_72h", "value_tilt", "wsr_alarm", "level"]
-FLOAT_COLS = ("value_60", "rain_10min", "rain_72h", "value_tilt")
+STATE_COLS = ["ts_utc", "value_60", "rain_10min", "rain_72h", "value_tilt", "wsr_alarm", "level", "ai_p", "ai_alarm",
+              "forecast_source"]
+FLOAT_COLS = ("value_60", "rain_10min", "rain_72h", "value_tilt", "ai_p")
 NOTIFY_KEYS = ("min_level", "cooldown_h", "notify_degraded", "max_messages_per_run")
 
 
@@ -71,7 +72,8 @@ def states(st: Store, node_id: str, days: int = 7) -> dict | None:
     out = {"node_id": node_id, "run_id": rid, "rain_provenance": run["rain_provenance"], "days": days,
            "ts_utc": [t.to_pydatetime() for t in df["ts_utc"]],
            "wsr_alarm": [bool(v) for v in df["wsr_alarm"]],
-           "level": df["level"].tolist()}
+           "ai_alarm": [None if pd.isna(v) else bool(v) for v in df["ai_alarm"]],
+           "forecast_source": df["forecast_source"].tolist(), "level": df["level"].tolist()}
     for k in FLOAT_COLS:
         out[k] = [None if pd.isna(v) else float(v) for v in df[k]]
     return out

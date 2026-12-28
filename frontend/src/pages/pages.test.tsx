@@ -80,6 +80,9 @@ const NODES: Node[] = [
       health_ok: true,
       health_60: "VALID",
       health_tilt: "VALID",
+      ai_p: null,
+      ai_alarm: null,
+      forecast_source: "WSR",
     },
   },
   {
@@ -133,6 +136,9 @@ const STATES: States = {
   rain_72h: [80, 90, 95],
   value_tilt: [1.0, 1.2, 1.5],
   wsr_alarm: [false, true, true],
+  ai_p: [null, null, null],
+  ai_alarm: [null, null, null],
+  forecast_source: ["WSR", "WSR", "WSR"],
   level: ["WATCH", "WARNING", "WARNING"],
 }
 

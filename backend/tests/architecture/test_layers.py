@@ -41,6 +41,8 @@ FORBIDDEN = {
 # (file, imported module) -> reason. Gỡ dần; xem docs/kien_truc.md "Chỗ rối".
 KNOWN = {
     ("backend/lews/notify/__main__.py", "lews.packs.data"): "lệnh replay đọc pack m16_1 (giữ)",
+    ("backend/lews/live/worker.py", "lews.ai.client"): "R7 là dự báo chính của nút HYD_AI_2025, hỏi service ai qua HTTP (m17_7)",
+    ("backend/lews/live/worker.py", "lews.ai.features"): "21 đặc trưng của R7, cùng hàm với ai_shadow (m17_7)",
     ("backend/lews/live/store.py", "lews.db.migrate"): "store áp migration 005 khi dùng PostgreSQL",
     ("backend/lews/lab/store.py", "lews.db.migrate"): "store áp migration 008, 009 khi dùng PostgreSQL",
     ("backend/lews/lab/message.py", "lews.notify.notifier"): "tin nhắn thử nghiệm của nút thật dùng lại kênh SMS/Zalo (m17_3)",

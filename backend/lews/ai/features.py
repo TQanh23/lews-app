@@ -8,6 +8,7 @@ m14_4/m14_7 (sum of hours k-71..k, a shorter window at the start). tests/ai/test
 import numpy as np
 import pandas as pd
 
+from lews.iot.ingestion.payload_v2 import decode_payload_v2
 from lews.temporal.warning.detectors import baseline, compensate, layer0, ws_score
 
 BPH = 6  # 10-min bins per hour
@@ -64,6 +65,16 @@ def hourly_rain(rain_bins) -> tuple:
     r72 = cs[k + 1] - cs[lo]
     r72[(cm[k + 1] - cm[lo]) > 0] = np.nan  # a missing hour in the window -> R72 unknown
     return h, r72
+
+
+def raw_moisture(bins, payloads_hex, n_bins: int) -> np.ndarray:
+    """(n_bins, 3) raw 20/40/60 cm values of the received packets (no QC, as R7 was trained); NaN where none arrived."""
+    X = np.full((n_bins, 3), np.nan)
+    for b, h in zip(bins, payloads_hex):
+        if b < n_bins:
+            d = decode_payload_v2(bytes.fromhex(h))
+            X[b] = [d[f"soil_moisture_{k}cm"] for k in DEPTHS]
+    return X
 
 
 def features_from_bins(X_bins, rain_bins) -> pd.DataFrame:

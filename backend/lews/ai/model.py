@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from lews.ai.client import DOMAIN_IN, DOMAIN_OUT, IN_DOMAIN_SOURCE
 from lews.ai.features import FEATURES
 
 REPO = Path(__file__).resolve().parents[2]
@@ -22,12 +23,10 @@ MANIFEST = REPO / "packs" / "m14_7" / "m14_7_model_manifest.json"
 MODEL_DIR = REPO / "results" / "m14_7"  # manifest paths are relative to it: models/R7_s17.joblib
 SELECTED = REPO / "packs" / "m14_7" / "m14_7_selected.json"
 MODEL_ID = "m14_7_R7"
-IN_DOMAIN_SOURCE = "m14_7_hydrus_imerg"  # the only input source inside R7's training domain
-DOMAIN_IN, DOMAIN_OUT = "IN_DOMAIN_M14_7", "OUT_OF_DOMAIN"
 TRAINING_DOMAIN = ("Chuỗi nút đo (cảm biến ảo) của m14_7: HYDRUS-1D, đất ROSETTA, mưa IMERG 30 phút trong ngày "
                    "(HISTORICAL_REMOTE_SENSING), các năm TRAIN của m14_7")
-LIMIT = ("R7 chạy song song, không dùng cho mức hay thông báo; WSR là luật quyết định. Sự thật khi học là FS < 1 "
-         "của mô hình HYDRUS, không phải sạt lở thật. Chưa kiểm chứng ngoài thực địa.")
+LIMIT = ("R7 chỉ là dự báo chính ở nút có dữ liệu trong miền đã học (m17_7), có luật WSR dự phòng; ở nút khác R7 chỉ chạy "
+         "song song. Sự thật khi học là FS < 1 của mô hình HYDRUS, không phải sạt lở thật. Chưa kiểm chứng ngoài thực địa.")
 
 
 class ModelError(Exception):
@@ -70,7 +69,7 @@ class Bundle:
                 "files": self.files, "model_sha256": self.model_sha256, "manifest": self.manifest_path,
                 "manifest_sha256": self.manifest_sha256, "features": self.features, "n_features": len(self.features),
                 "tau": self.tau, "tau_rule": "Q14_7a.R7.tau của m14_7_selected.json (chọn trên SELECT, m14_7)",
-                "role": "SHADOW", "output_type": "MODEL_OUTPUT", "training_domain": TRAINING_DOMAIN,
+                "output_type": "MODEL_OUTPUT", "training_domain": TRAINING_DOMAIN,
                 "in_domain_source": IN_DOMAIN_SOURCE, "limit": LIMIT, **self.extra}
 
 

@@ -1,6 +1,6 @@
 """CLI of the m16_12 live loop (run from the repo root): python -m lews.live <command>
 
-  up         the whole system on this machine: simulator (autostart DEMO_I6) + worker + operator app on --port
+  up         the whole system on this machine: simulator (autostart HYD_AI_2025, DEMO_I6) + worker + operator app on --port
              (8501); Ctrl+C stops everything (the dev app stays in lews-system, sys_split2)
   simulator  the simulated node + gateway service alone (Docker Compose runs it as its own container)
   worker     the processing + notification service alone
@@ -141,7 +141,7 @@ def main(argv=None):
                    help="m16_16: comma-separated rain sources to fetch alongside (e.g. openmeteo,imerg_ee)")
     s = sub.add_parser("simulator")
     s.add_argument("--tick", type=float, default=0.5)
-    for q, default in ((u, os.environ.get("LEWS_LIVE_AUTOSTART", f"{core.DEMO},NOW_OPENMETEO")),  # m16_16 D1
+    for q, default in ((u, os.environ.get("LEWS_LIVE_AUTOSTART", f"HYD_AI_2025,{core.DEMO},NOW_OPENMETEO")),  # m16_16 D1
                        (s, os.environ.get("LEWS_LIVE_AUTOSTART"))):
         q.add_argument("--autostart", default=default,
                        help="comma-separated presets kept running for the operator app ('' = none); "

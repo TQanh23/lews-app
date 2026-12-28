@@ -8,12 +8,15 @@ m16_15 R2, the same function the batch run calls). Every step is causal, so the 
 run (sim_runner.run_simulation) of the same parameters: gate G1.
 Simulated data; the levels are display states of a prototype, not warnings.
 """
+import json
 from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
 
 from lews.engine import reservoir as sr  # m16_15 R2: was src.dashboard.sim_runner (dev app, lews-system)
+from lews.fusion.spatial_temporal.spatial_lookup import sha256
+from lews.iot.ingestion.payload_v2 import SENSORS, encode_payload_v2
 from lews.iot.simulator import rain as rain_mod
 from lews.iot.simulator.export import GATEWAY_ID, to_envelopes
 from lews.iot.simulator.node import simulate_node
@@ -21,8 +24,14 @@ from lews.iot.simulator.params import PROV_SIM, load_simulator_config
 
 NODE_CODE = 1
 DEMO = "DEMO_I6"
+AI_NODE = sr.REPO / "packs" / "m17_7"
 # m16_12 plan section 1: DEMO_I6 chosen after looking at the 48 nodes (15/12); for illustration, not an evaluation.
 PRESETS = {
+    # m17_7: the one node whose main forecast is R7 (inside its training domain, a year not used to train it)
+    "HYD_AI_2025": {"params": {"source": "hyd_ai", "rain": "pack", "rule": "ai", "qc": "CALIBRATED_THIRD_PARTY_M12_30",
+                               "n_days": 60, "node_id": "HYD_AI_2025"},
+                    "backfill_days": 41.0, "speed_h_per_s": 1.0,
+                    "label": "Dự báo bằng AI (R7), dự phòng WSR: nút HYDRUS, mưa vệ tinh IMERG 15/08-13/10/2025"},
     DEMO: {"params": {"rain": "gpm", "start_date": "2017-06-15", "i": 6, "seed_base": 9950, "n_days": 60,
                       "qc": "CALIBRATED_THIRD_PARTY_M12_30", "rule": "wsr", "spatial": "High"},
            "backfill_days": 17.0, "speed_h_per_s": 1.0,
@@ -67,6 +76,8 @@ class Source:
 
 def source(params: dict) -> Source:
     """The run's node and rain, exactly as sim_runner.run_simulation builds them (ValueError on a bad parameter)."""
+    if params.get("source") == "hyd_ai":
+        return pack_source(params)
     p = sr.check_params(params)
     gpm = p["rain"] == "gpm"
     node0 = simulate_node(sr.node_config(p), load_simulator_config(), rain_mod.load_gpm(sr.SITE) if gpm else None)
@@ -83,6 +94,24 @@ def source(params: dict) -> Source:
                   rain_provenance=sr.PROV_RS if gpm else sr.PROV_MODEL, spatial=sp, summary=summary)
 
 
+def pack_source(params: dict) -> Source:
+    """m17_7: the node of packs/m17_7 (HYDRUS virtual sensors), replayed as payload v2; a channel it lacks is missing."""
+    p = {**sr.check_params({**params, "rain": "markov"}), "rain": "pack"}  # no GPM window: the pack brings its rain
+    man = json.loads((AI_NODE / "manifest.json").read_text(encoding="utf-8"))
+    got = sha256(AI_NODE / man["file"])
+    if got != man["sha256"]:
+        raise ValueError(f"{man['file']}: SHA256 {got} != {man['sha256']}")
+    n_bins = int(p["n_days"]) * rain_mod.BINS_PER_DAY
+    d = pd.read_parquet(AI_NODE / man["file"]).iloc[:n_bins]
+    ch = d.rename(columns={**{f"value_{k}": f"soil_moisture_{k}cm" for k in (20, 40, 60)}, "tilt": "rotation_x"})
+    ch = ch.reindex(columns=list(SENSORS)).astype(float).to_dict("records")
+    bins = np.flatnonzero(~d["lost"].to_numpy())
+    envs = [envelope(d["timestamp"].iloc[b], encode_payload_v2(NODE_CODE, int(b), ch[b], obs_age_s=0).hex()) for b in bins]
+    return Source(params=p, node_id=p["node_id"], t0=d["timestamp"].iloc[0], n_bins=n_bins, bins=bins, envelopes=envs,
+                  rain_mm=d["rain_10min"].to_numpy(dtype=float), rain_provenance=man["rain_provenance"],
+                  spatial={"class": None, "source": "no place on the map", "outside_training_domain": None}, summary={})
+
+
 def envelope(ts_utc, payload_hex: str, gateway_id: str = GATEWAY_ID) -> dict:
     """The envelope of a stored packet (to_envelopes: received at the bin time, rssi and snr unknown)."""
     t = pd.Timestamp(ts_utc)
@@ -97,9 +126,9 @@ def registry(node_id: str) -> dict:
 
 
 def process(params: dict, node_id: str, t0, rain_provenance: str, envelopes: list,
-            rain_mm, last_bin: int) -> pd.DataFrame:
+            rain_mm, last_bin: int, ai=None) -> pd.DataFrame:
     """Node frame (sim_runner.node_frame columns + level) of bins 0..last_bin from the envelopes received so far.
-    rain_mm: at least last_bin + 1 values. None when no packet has arrived yet (run_pipeline needs one)."""
+    rain_mm: at least last_bin + 1 values. ai: hourly scores of a rule "ai" node (sr.apply_ai). None when no packet has arrived yet (run_pipeline needs one)."""
     if not envelopes or last_bin < 0:
         return None
     p = params
@@ -107,7 +136,7 @@ def process(params: dict, node_id: str, t0, rain_provenance: str, envelopes: lis
     rain = np.asarray(rain_mm, dtype=float)[:last_bin + 1]
     if len(rain) != len(index):
         raise ValueError(f"rain has {len(rain)} bins, need {len(index)}")
-    nf, _, _ = sr.process(envelopes, registry(node_id), node_id, index, rain, rain_provenance, p)
+    nf, _, _ = sr.process(envelopes, registry(node_id), node_id, index, rain, rain_provenance, p, ai)
     nf["bin"] = np.arange(len(nf))
     return nf
 
@@ -118,4 +147,4 @@ STATE_MAP = {"value_20": "value_20", "value_40": "value_40", "value_60": "value_
              "quality_flag_60": "quality_flag_60", "quality_flag_tilt": "quality_flag_tilt", "health_60": "health_60",
              "health_tilt": "health_tilt", "health_ok": "health_ok", "temporal_class": "temporal_class",
              "level": "level"}
-COMPARE = ("level", "temporal_class", "health_ok", "w3_alarm", "wsr_alarm", "value_60", "value_tilt", "rain_72h")
+COMPARE = ("level", "forecast_source", "ai_p", "ai_alarm", "temporal_class", "health_ok", "w3_alarm", "wsr_alarm", "value_60", "value_tilt", "rain_72h")

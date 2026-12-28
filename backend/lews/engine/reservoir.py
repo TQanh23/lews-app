@@ -30,7 +30,9 @@ from lews.temporal.warning import detectors as det
 REPO = Path(__file__).resolve().parents[2]
 SITE = "YenBai_001"  # the only CALIBRATED branch-C site with a GPM file (m13_1 scenarios.yaml)
 QC = {"PLACEHOLDER_UNCALIBRATED": None, "CALIBRATED_THIRD_PARTY_M12_30": thresholds_mod.CALIBRATED_THIRD_PARTY_M12_30}
-RULES = ("wsr", "w1")
+RULES = ("wsr", "w1", "ai")
+BPH = 6  # 10-min bins per hour
+AI, AI_FALLBACK, NO_AI = "AI", "WSR_FALLBACK", "WSR"  # forecast_source of a bin (m17_7)
 SPATIAL = ("High", "Medium", "Low")
 ALLOWED_QUARANTINE = {"DUPLICATE", "TIMESTAMP_COLLISION"}  # m15_1 ALLOWED_QUARANTINE
 FAULT_SEED = 66000  # plan section 1: extra packet loss rng(66000 + node seed)
@@ -86,6 +88,8 @@ def check_params(p: dict) -> dict:
         raise ValueError(f"qc {p['qc']!r} not in {list(QC)}")
     if p["rule"] not in RULES:
         raise ValueError(f"rule {p['rule']!r} not in {RULES}")
+    if p["rule"] == "ai" and p.get("source") != "hyd_ai":  # m17_7: the reservoir nodes are outside R7's training domain
+        raise ValueError("rule 'ai' needs source 'hyd_ai'")
     if not (0.0 <= float(p["loss_extra"]) <= LOSS_MAX):
         raise ValueError(f"loss_extra {p['loss_extra']} outside [0, {LOSS_MAX}]")
     if p["lon"] is None and p["spatial"] not in SPATIAL:
@@ -173,11 +177,33 @@ def spatial_class(p: dict) -> dict:
             "outside_training_domain": bool(r["outside_training_domain"][0])}
 
 
+def apply_ai(st: pd.DataFrame, ai: pd.DataFrame) -> pd.DataFrame:
+    """m17_7: temporal_class of a rule "ai" node, plus ai_p, ai_alarm, forecast_source per bin. ai: one row per complete
+    hour k (p, alarm, source). Hour k is known only after bin 6k + 5, so it decides bins 6k + 5 .. 6k + 10; the first five
+    bins and every hour whose source is not AI keep the WSR class. Tilt (W3) and unusable sensors go before the AI."""
+    n = len(st)
+    if len(ai) != n // BPH:
+        raise ValueError(f"{len(ai)} AI hours for {n} bins, need {n // BPH}")
+    h = pd.concat([pd.DataFrame({"p": [np.nan], "alarm": [None], "source": [AI_FALLBACK]}), ai], ignore_index=True)
+    h = h.iloc[(np.arange(n) + 1) // BPH]
+    on = (h["source"] == AI).to_numpy()
+    alarm = h["alarm"].eq(True).to_numpy(dtype=bool)
+    out = st.copy()
+    cls = np.where(st["w3_alarm"], "High", np.where(alarm, "Medium", "Low")).astype(object)
+    cls[~st["health_ok"].to_numpy(dtype=bool)] = "UNKNOWN"
+    out["temporal_class"] = np.where(on, cls, st["temporal_class"])
+    out["ai_p"] = np.where(on, h["p"].to_numpy(dtype=float), np.nan)
+    out["ai_alarm"] = np.where(on, alarm.astype(object), None)
+    out["forecast_source"] = h["source"].to_numpy()
+    return out
+
+
 # ----------------------------------------------------------------------------- the shared chain (m16_15 R2)
-def process(envelopes: list, registry: dict, node_id: str, index, rain, rain_prov: str, params: dict):
+def process(envelopes: list, registry: dict, node_id: str, index, rain, rain_prov: str, params: dict, ai=None):
     """run_pipeline -> node_temporal_states -> node_frame -> level, on the envelopes received so far.
     index: the 10-min bins to report (len(rain) == len(index)); params: checked (check_params). The spatial
-    class of the node is not an input (m17_5). Returns (node frame with level, states, pipeline result). ValueError on a quarantine reason other than ALLOWED_QUARANTINE."""
+    class of the node is not an input (m17_5). ai: the hourly scores of a rule "ai" node (apply_ai), asked by the caller:
+    nothing here opens a network. Returns (node frame with level, states, pipeline result). ValueError on a quarantine reason other than ALLOWED_QUARANTINE."""
     pr = run_pipeline(envelopes, load_contract(), registry, PROV_SIM, TRANSMISSION, thresholds=QC[params["qc"]])
     q = pr["quarantine"]
     reasons = sorted(set(q["reason"])) if len(q) and "reason" in q else []
@@ -186,7 +212,11 @@ def process(envelopes: list, registry: dict, node_id: str, index, rain, rain_pro
     th = detector_thresholds()
     wsr = {**wsr_params(), "rain_provenance": rain_prov}
     st = node_temporal_states(pr["qc_health"], node_id, index, th["W1_rho"], th["W3_tau"], rain_mm=rain, wsr=wsr,
-                              moisture_rule=params["rule"])
+                              moisture_rule="wsr" if params["rule"] == "ai" else params["rule"])
+    if params["rule"] == "ai":
+        st = apply_ai(st, ai)
+    else:
+        st["ai_p"], st["ai_alarm"], st["forecast_source"] = np.nan, None, NO_AI
     nf = node_frame(st, pr["qc_health"], node_id, rain, rain_prov)
     nf["level"] = levels(st)
     return nf, st, pr

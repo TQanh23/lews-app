@@ -14,6 +14,9 @@ import time
 import numpy as np
 import pandas as pd
 
+from lews.ai.client import IN_DOMAIN_SOURCE, AIUnavailable
+from lews.ai.features import features_from_bins, raw_moisture
+from lews.live import core
 from lews.live.simulator import Simulator
 from lews.live.worker import Worker
 
@@ -103,6 +106,24 @@ def drive(store, params: dict, shadow=None, backfill_days: float = 17.0, seed: i
         if steps > 10_000:
             raise RuntimeError("run did not finish")
     return {"run_id": rid, "steps": steps}
+
+
+def features(src) -> pd.DataFrame:
+    """R7 features of every hour of a run's Source, from its whole packet series."""
+    return features_from_bins(raw_moisture(src.bins, [e["payload_hex"] for e in src.envelopes], src.n_bins), src.rain_mm)
+
+
+def batch_ai(params: dict, ai) -> pd.DataFrame:
+    """m17_7: the run of a rule "ai" node in one go, every hour asked in one call (the batch side of check.compare)."""
+    src = core.source(params)
+    F = features(src)
+    try:
+        r = ai.predict(F, IN_DOMAIN_SOURCE)
+        h = pd.DataFrame({"p": r["p"], "alarm": r["alarm"], "source": "AI"})
+    except AIUnavailable:
+        h = pd.DataFrame({"p": np.nan, "alarm": None, "source": "WSR_FALLBACK"}, index=F.index)
+    return core.process(src.params, src.node_id, src.t0, src.rain_provenance, src.envelopes, src.rain_mm,
+                        src.n_bins - 1, h)
 
 
 def frames(store, run_id: int) -> tuple:

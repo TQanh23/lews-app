@@ -59,9 +59,11 @@ def compare(store, run_id: int, b: pd.DataFrame) -> dict:
     for c in core.COMPARE:
         x, y = live[c].iloc[:n].reset_index(drop=True), b[c].iloc[:n].reset_index(drop=True)
         if x.dtype.kind == "f" or y.dtype.kind == "f":
-            bad = ~np.isclose(x.to_numpy(float), y.to_numpy(float), rtol=0, atol=0, equal_nan=True)
+            bad = ~np.isclose(x.to_numpy(float), y.to_numpy(float), rtol=0, equal_nan=True,
+                              atol=1e-12 if c == "ai_p" else 0)  # R7 adds its trees over threads: the last bit moves
         else:
-            bad = x.astype(str).to_numpy() != y.astype(str).to_numpy()
+            bad = (x.astype(object).where(x.notna(), "<NA>").astype(str).to_numpy()  # ai_alarm: None == None
+                   != y.astype(object).where(y.notna(), "<NA>").astype(str).to_numpy())
         out[c] = int(bad.sum())
     bt = pd.DatetimeIndex(b["timestamp"][:n])
     bt = bt.tz_localize("UTC") if bt.tz is None else bt.tz_convert("UTC")

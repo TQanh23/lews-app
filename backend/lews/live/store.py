@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import (JSON, BigInteger, Boolean, Column, DateTime, Float, Integer, MetaData, Table, Text,
                         create_engine, event, func, insert, select, text, update)
+from sqlalchemy.schema import CreateColumn
 
 REPO = Path(__file__).resolve().parents[2]
 ENV_URL = "LEWS_LIVE_DB_URL"
@@ -49,7 +50,10 @@ LIVE_STATE = Table(
     Column("ts_utc", TS, nullable=False), *[Column(c, Float) for c in STATE_FLOATS],
     *[Column(c, Boolean, nullable=False) for c in STATE_BOOLS if c != "health_ok"],
     *[Column(c, Text, nullable=False) for c in STATE_TEXTS[:4]], Column("health_ok", Boolean, nullable=False),
-    *[Column(c, Text, nullable=False) for c in STATE_TEXTS[4:]], Column("written_wall", TS, nullable=False))
+    *[Column(c, Text, nullable=False) for c in STATE_TEXTS[4:]], Column("written_wall", TS, nullable=False),
+    Column("ai_p", Float), Column("ai_alarm", Boolean),  # m17_7, migration 010
+    Column("forecast_source", Text, nullable=False, server_default="WSR"))
+AI_COLS = ("ai_p", "ai_alarm", "forecast_source")
 LIVE_ALERT = Table(
     "live_alert", MD, Column("run_id", BigInteger, primary_key=True), Column("event_id", Text, primary_key=True),
     Column("ts_utc", TS, nullable=False), Column("level", Text), Column("prev_level", Text),
@@ -114,6 +118,10 @@ class Store:
         """SQLite: create the tables. PostgreSQL: apply pending migrations (005_live.sql among them)."""
         if self.sqlite:
             MD.create_all(self.engine)
+            with self.engine.begin() as c:  # a file written before m17_7: what migration 010 does on PostgreSQL
+                have = {r[1] for r in c.execute(text("PRAGMA table_info(live_state)"))}
+                for col in (LIVE_STATE.c[k] for k in AI_COLS if k not in have):
+                    c.execute(text(f"ALTER TABLE live_state ADD COLUMN {CreateColumn(col).compile(self.engine)}"))
         else:
             from lews.db.migrate import migrate
             migrate(self.engine)
@@ -230,7 +238,7 @@ class Store:
         for k in ("ts_utc", "written_wall"):
             if k in df:
                 df[k] = pd.to_datetime(df[k], utc=True)
-        for k in STATE_FLOATS:
+        for k in (*STATE_FLOATS, "ai_p"):
             if k in df:
                 df[k] = df[k].astype(float)
         for k in STATE_BOOLS:

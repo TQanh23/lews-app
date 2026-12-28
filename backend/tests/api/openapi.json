@@ -710,6 +710,37 @@
       },
       "NodeState": {
         "properties": {
+          "ai_alarm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Alarm"
+          },
+          "ai_p": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai P"
+          },
+          "forecast_source": {
+            "enum": [
+              "AI",
+              "WSR_FALLBACK",
+              "WSR"
+            ],
+            "title": "Forecast Source",
+            "type": "string"
+          },
           "health_60": {
             "title": "Health 60",
             "type": "string"
@@ -792,7 +823,10 @@
           "w3_alarm",
           "health_ok",
           "health_60",
-          "health_tilt"
+          "health_tilt",
+          "ai_p",
+          "ai_alarm",
+          "forecast_source"
         ],
         "title": "NodeState",
         "type": "object"
@@ -915,9 +949,49 @@
       "States": {
         "description": "Columns of live_state for the node chart (one list per column, same length), newest run of the node.",
         "properties": {
+          "ai_alarm": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Ai Alarm",
+            "type": "array"
+          },
+          "ai_p": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Ai P",
+            "type": "array"
+          },
           "days": {
             "title": "Days",
             "type": "integer"
+          },
+          "forecast_source": {
+            "items": {
+              "enum": [
+                "AI",
+                "WSR_FALLBACK",
+                "WSR"
+              ],
+              "type": "string"
+            },
+            "title": "Forecast Source",
+            "type": "array"
           },
           "level": {
             "items": {
@@ -1037,6 +1111,9 @@
           "rain_72h",
           "value_tilt",
           "wsr_alarm",
+          "ai_p",
+          "ai_alarm",
+          "forecast_source",
           "level"
         ],
         "title": "States",

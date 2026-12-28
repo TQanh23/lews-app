@@ -1,5 +1,5 @@
 """HTTP client of the AI service (m16_14), urllib only. Every failure (refused, timeout, non-200, bad JSON) raises
-AIUnavailable, which callers catch: the AI service never stops or delays anything but its own shadow scores."""
+AIUnavailable, which callers catch: without the service ai_shadow waits and the worker falls back to WSR (m17_7)."""
 import json
 import math
 import os
@@ -10,6 +10,8 @@ import pandas as pd
 
 ENV_URL = "LEWS_AI_URL"
 DEFAULT_URL = "http://127.0.0.1:8600"
+IN_DOMAIN_SOURCE = "m14_7_hydrus_imerg"  # the only input source inside R7's training domain
+DOMAIN_IN, DOMAIN_OUT = "IN_DOMAIN_M14_7", "OUT_OF_DOMAIN"
 
 
 class AIUnavailable(Exception):

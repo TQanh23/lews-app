@@ -31,6 +31,22 @@ def mixed(tmp_path_factory):
     st.close()
 
 
+@pytest.fixture(scope="session")
+def ai_node(tmp_path_factory):
+    """m17_7: the AI node, its first 7 days answered by a stand-in service, the second half of them not."""
+    class Half:
+        def predict(self, F, source):
+            if F.index[0] > 0:
+                raise RuntimeError("down")
+            return {"p": [0.5] * len(F), "alarm": [True] * len(F), "domain": "IN_DOMAIN_M14_7"}
+    d = tmp_path_factory.mktemp("api_ai")
+    st = Store(sqlite_url(d)).ensure_schema()
+    check.drive(st, {**core.PRESETS["HYD_AI_2025"]["params"], "n_days": 7}, backfill_days=3,
+                worker_kw={"log_path": d / "log.jsonl", "env": {}, "ai": Half()})
+    yield sqlite_url(d), st
+    st.close()
+
+
 @pytest.fixture
 def empty(tmp_path):
     st = Store(sqlite_url(tmp_path)).ensure_schema()

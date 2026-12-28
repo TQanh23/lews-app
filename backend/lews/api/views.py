@@ -102,7 +102,7 @@ def site_points() -> dict:
 
 
 STATE_KEYS = ("ts_utc", "level", "value_60", "rain_72h", "value_tilt", "wsr_alarm", "w3_alarm", "health_ok",
-              "health_60", "health_tilt")
+              "health_60", "health_tilt", "ai_p", "ai_alarm", "forecast_source")
 
 
 def nodes(st: Store) -> list:

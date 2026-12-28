@@ -67,5 +67,5 @@ st.markdown("""
 - Prototype thử nghiệm: nút thật mới chạy trong máng thí nghiệm, chưa kiểm chứng ngoài thực địa; không dùng để ra quyết định an toàn.
 - Ngưỡng QC mới hiệu chỉnh một phần trên dữ liệu bên thứ ba; WSR chọn trên chuỗi HYDRUS-1D, không trên sạt lở thật.
 - Tin nhắn chỉ gửi người vận hành. Phát tin cho cộng đồng do cơ quan có thẩm quyền thực hiện (QĐ 18/2021/QĐ-TTg).
-- Không có mô hình AI trong chuỗi ra mức; luật WSR là luật chính.
+- AI (R7) là dự báo chính ở nút HYD_AI_2025 theo dạng thử nghiệm, luật WSR dự phòng; ở các nút khác WSR là luật chính.
 """)

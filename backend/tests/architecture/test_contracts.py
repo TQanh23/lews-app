@@ -34,6 +34,11 @@ def sql_tables(text: str) -> dict:
     return out
 
 
+def added_columns(text: str) -> list:
+    """[(column, not_null)] of the ADD COLUMN lines of a migration (m17_7)."""
+    return [(c, "NOT NULL" in rest) for c, rest in re.findall(r"ADD COLUMN (\w+)([^\n]*)", text)]
+
+
 def test_sql_parser_sees_six_tables():
     assert set(sql_tables(SQL.read_text(encoding="utf-8"))) == {"live_run", "live_packet", "live_rain", "live_state",
                                                                 "live_alert", "live_service"}
@@ -43,9 +48,13 @@ def test_sql_parser_sees_six_tables():
 def test_live_tables_equal_migration(table):
     from lews.live.store import TABLES
     sql = sql_tables(SQL.read_text(encoding="utf-8"))[table]
+    if table == "live_state":  # m17_7
+        added = added_columns((SQL.parent / "010_live_forecast_source.sql").read_text(encoding="utf-8"))
+        assert len(added) == 3
+        sql += added
     t = {x.name: x for x in TABLES}[table]
     orm = [(c.name, not c.nullable) for c in t.columns]
-    assert orm == sql, f"{table}: store.TABLES {orm} != 005_live.sql {sql}"
+    assert orm == sql, f"{table}: store.TABLES {orm} != migrations {sql}"
 
 
 @pytest.mark.parametrize("table", ["lab_session", "lab_packet", "lab_alert"])
