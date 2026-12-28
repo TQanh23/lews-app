@@ -4,12 +4,13 @@ import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 import { MemoryRouter } from "react-router"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import type { AlertPage, MapInfo, Meta, Node, Status } from "@/api/client"
+import type { AlertPage, Area, MapInfo, Meta, Node, Status } from "@/api/client"
 import { App } from "@/App"
 import { ABOUT, ALERT_VI, SOURCE_LINES, STATUS as STATUS_TEXT, type SourceKey } from "@/lib/labels"
 
 vi.mock("@/components/ProvinceMap", () => ({
-  ProvinceMap: () => <div data-testid="map" />,
+  ClassLegend: () => null,
+  ProvinceMap: ({ fit }: { fit?: number[][] }) => <div data-testid="map">{JSON.stringify(fit)}</div>,
 }))
 
 const STATUS: Status = {
@@ -220,12 +221,21 @@ describe("step 7 pages", () => {
     await waitFor(() => expect(urls.some((u) => u.searchParams.get("status") === "SENT")).toBe(true))
   })
 
-  it("MapPage lists sorted districts and says what the map is", async () => {
+  it("MapPage goes to the chosen district and back, and says what the map is", async () => {
     setupApi()
+    const district = { name: "Lục Yên", alert: false, high_km2: 39.6, alert_km2: 0, r72_max_mm: 7.1, first_over_utc: null }
+    const now = {
+      issued_utc: "2026-12-24T23:00:00Z", made_wall: "2026-12-24T23:10:00Z", until_utc: "2026-12-31T23:00:00Z", stale: false,
+      r_mm: 80, rain_window_h: 72, rain_provenance: "WEATHER_MODEL", districts: [district],
+    }
+    server.use(http.get("*/api/area", () => HttpResponse.json({ now, replay: null } satisfies Area)))
     renderAt("/ban-do")
 
-    const select = (await screen.findByLabelText("Phóng tới huyện")) as HTMLSelectElement
-    expect(Array.from(select.options).map((o) => o.text)).toEqual(["Toàn tỉnh", "Lục Yên", "Mù Cang Chải"])
+    const row = await screen.findByRole("button", { name: /^Lục Yên/ })
+    fireEvent.click(row)
+    await waitFor(() => expect(screen.getByTestId("map")).toHaveTextContent("[[21.9,104.5],[22.2,104.9]]"))
+    fireEvent.click(row)
+    expect(screen.getByTestId("map")).toBeEmptyDOMElement()
     expect(screen.getByText(/không phải mức cảnh báo và không phải xác suất/)).toBeInTheDocument()
   })
 
@@ -237,7 +247,7 @@ describe("step 7 pages", () => {
   ])("source lines in %s mode", async (mode, keys) => {
     setupApi()
     server.use(http.get("*/api/status", () => HttpResponse.json({ ...STATUS, mode })))
-    renderAt("/ban-do")
+    renderAt("/thong-bao")
 
     await screen.findByText(STATUS_TEXT.LIVE.label) // the status has arrived
     for (const k of keys) expect(screen.getByText(SOURCE_LINES[k])).toBeInTheDocument()
