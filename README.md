@@ -57,7 +57,7 @@ Neither reads the other. Before the first build with m17_5, stop the running run
 
 ## Real lab node (m17_2, m17_3, m17_6)
 
-The page "Nút thật" of the React app (plus one row on "Tổng quan" and its alerts on "Thông báo") shows one real sensor node in a flume, made by Hoàng Khắc Anh Nhật (ESP32, MPU6050, capacitive soil sensor, LoRa). It has its own service (`lews.lab`, port 8700) and tables, off by default, and never enters the levels or the messages of the simulated chain. Replay of a measured CSV, no hardware and no Docker, one window per command (the CSVs are not in this public repo):
+The page of the real node in the React app (tab "Nút thí nghiệm" under "Nút cảm biến", address `/nut-that`; plus one row on "Tổng quan" and its alerts on "Thông báo") shows one real sensor node in a flume, made by Hoàng Khắc Anh Nhật (ESP32, MPU6050, capacitive soil sensor, LoRa). It has its own service (`lews.lab`, port 8700) and tables, off by default, and never enters the levels or the messages of the simulated chain. Replay of a measured CSV, no hardware and no Docker, one window per command (the CSVs are not in this public repo):
 
 ```powershell
 cd backend;  python -m lews.lab serve

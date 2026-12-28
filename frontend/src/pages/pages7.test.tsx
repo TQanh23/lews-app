@@ -1,15 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 import { MemoryRouter } from "react-router"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import type { AlertPage, MapInfo, Meta, Node, Status } from "@/api/client"
+import type { AlertPage, Area, MapInfo, Meta, Node, Status } from "@/api/client"
 import { App } from "@/App"
-import { ABOUT, ALERT_VI, SOURCE_LINES, type SourceKey } from "@/lib/labels"
+import { ABOUT, ALERT_VI, SOURCE_LINES, STATUS as STATUS_TEXT, type SourceKey } from "@/lib/labels"
 
 vi.mock("@/components/ProvinceMap", () => ({
-  ProvinceMap: () => <div data-testid="map" />,
+  ClassLegend: () => null,
+  ProvinceMap: ({ fit }: { fit?: number[][] }) => <div data-testid="map">{JSON.stringify(fit)}</div>,
 }))
 
 const STATUS: Status = {
@@ -203,43 +204,49 @@ describe("step 7 pages", () => {
     setupApi((u) => urls.push(u))
     renderAt("/thong-bao")
 
-    const countP = await screen.findByText((_, el) => el?.tagName === "P" && el.textContent === "3 lần báo")
-    expect(countP).toHaveTextContent("3")
-    expect(countP).toHaveTextContent("lần báo")
+    expect(await screen.findByText("3 lần báo")).toBeInTheDocument()
 
     const rule = screen.getByText(/Hệ thống soạn một tin khi nút lên mức/)
     expect(rule).toHaveTextContent("Cảnh báo")
-    expect(screen.getByText("Đã hiện 2 / 3")).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole("button", { name: "Tải thêm" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Tải thêm, đã hiện 2 / 3" }))
     expect(await screen.findByText("Tin trang 2")).toBeInTheDocument()
-    expect(screen.getByText("Đã hiện 3 / 3")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Tải thêm/ })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByText(/Gửi tin:/))
     fireEvent.click(screen.getByLabelText(ALERT_VI.SENT))
     await waitFor(() => expect(urls.some((u) => u.searchParams.get("status") === "SENT")).toBe(true))
   })
 
-  it("MapPage lists sorted districts and says what the map is", async () => {
+  it("MapPage goes to the chosen district and back, and says what the map is", async () => {
     setupApi()
+    const district = { name: "Lục Yên", alert: false, high_km2: 39.6, alert_km2: 0, r72_max_mm: 7.1, first_over_utc: null }
+    const now = {
+      issued_utc: "2026-12-24T23:00:00Z", made_wall: "2026-12-24T23:10:00Z", until_utc: "2026-12-31T23:00:00Z", stale: false,
+      r_mm: 80, rain_window_h: 72, rain_provenance: "WEATHER_MODEL", districts: [district],
+    }
+    server.use(http.get("*/api/area", () => HttpResponse.json({ now, replay: null } satisfies Area)))
     renderAt("/ban-do")
 
-    const select = (await screen.findByLabelText("Phóng tới huyện")) as HTMLSelectElement
-    expect(Array.from(select.options).map((o) => o.text)).toEqual(["Toàn tỉnh", "Lục Yên", "Mù Cang Chải"])
+    const row = await screen.findByRole("button", { name: /^Lục Yên/ })
+    fireEvent.click(row)
+    await waitFor(() => expect(screen.getByTestId("map")).toHaveTextContent("[[21.9,104.5],[22.2,104.9]]"))
+    fireEvent.click(row)
+    expect(screen.getByTestId("map")).toBeEmptyDOMElement()
     expect(screen.getByText(/không phải mức cảnh báo và không phải xác suất/)).toBeInTheDocument()
   })
 
-  // G4: the rain source of the map page follows the mode of /api/status, as on the other pages.
+  // G4: the sources in the strip of every page follow the mode of /api/status.
   it.each<[Status["mode"], SourceKey[]]>([
-    ["replay", ["node", "rain", "site"]],
-    ["now", ["node", "rain_now", "site"]],
-    ["mixed", ["node", "rain", "rain_now", "site"]],
-  ])("MapPage source line in %s mode", async (mode, keys) => {
+    ["replay", ["node", "rain", "clock", "site"]],
+    ["now", ["node", "rain_now", "clock_now", "site"]],
+    ["mixed", ["node", "rain", "rain_now", "clock", "clock_now", "site"]],
+  ])("source lines in %s mode", async (mode, keys) => {
     setupApi()
     server.use(http.get("*/api/status", () => HttpResponse.json({ ...STATUS, mode })))
-    renderAt("/ban-do")
+    renderAt("/thong-bao")
 
-    await screen.findByText("Đang cập nhật liên tục") // the status has arrived
+    await screen.findByText(STATUS_TEXT.LIVE.label) // the status has arrived
     for (const k of keys) expect(screen.getByText(SOURCE_LINES[k])).toBeInTheDocument()
     if (mode === "replay") expect(document.body).not.toHaveTextContent("mô hình thời tiết")
     else expect(document.body).toHaveTextContent("mô hình thời tiết")
@@ -251,11 +258,11 @@ describe("step 7 pages", () => {
 
     await waitFor(() => expect(screen.getByText(ABOUT.paramRows.kappa).closest("tr")).toHaveTextContent("0.65"))
 
-    const levels = within(screen.getByRole("table", { name: ABOUT.headings.levels })).getAllByRole("row").slice(1)
-    expect(levels.map((r) => r.textContent)).toEqual([
-      `${ABOUT.temp.Low}Bình thường`, `${ABOUT.temp.Medium}Cảnh báo`, `${ABOUT.temp.High}Nguy hiểm`,
-      `${ABOUT.temp.UNKNOWN}Chưa đủ tin cậy`,
-    ])
+    const levels = screen.getByRole("heading", { name: ABOUT.headings.levels }).nextElementSibling
+    expect(levels).toHaveTextContent([
+      `Bình thường${ABOUT.temp.Low}`, `Cảnh báo${ABOUT.temp.Medium}`, `Nguy hiểm${ABOUT.temp.High}`,
+      `Chưa đủ tin cậy${ABOUT.temp.UNKNOWN}`,
+    ].join(""))
 
     for (const bullet of ABOUT.limits) {
       expect(screen.getByText(bullet)).toBeInTheDocument()

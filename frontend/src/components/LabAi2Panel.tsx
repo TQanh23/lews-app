@@ -1,3 +1,4 @@
+import { Card, More } from "@/components/Card"
 import { useLabAi2, type Ai2Class } from "@/api/lab"
 import { fmt } from "@/lib/format"
 import { LAB } from "@/lib/labels"
@@ -20,7 +21,7 @@ export function LabAi2Panel({ id }: { id: number }) {
           Lần đo cuối: lớp <b>{last}</b>
           {` (xác suất ${fmt(data.proba[last][n - 1], 2)}, lúc ${vnClock(data.ts_utc[n - 1])}). ${LAB.ai2.domain(data.in_domain.filter((x) => !x).length, n)}`}
         </p>
-        <div role="img" aria-label="Lớp AI2 theo từng lần đo" className="flex h-6 w-full overflow-hidden rounded-sm border">
+        <div role="img" aria-label="Lớp AI2 theo từng lần đo" className="flex h-6 w-full overflow-hidden rounded-md">
           {data.label.map((c, i) => (
             <span
               key={data.ts_utc[i]}
@@ -30,7 +31,7 @@ export function LabAi2Panel({ id }: { id: number }) {
             />
           ))}
         </div>
-        <ul aria-label="Số lần đo theo lớp AI2" className="flex flex-wrap gap-4 text-xs">
+        <ul aria-label="Số lần đo theo lớp AI2" className="flex flex-wrap gap-4 text-sm">
           {CLASSES.map((c) => (
             <li key={c} className="flex items-center gap-1.5">
               <span aria-hidden="true" className="inline-block size-3 rounded-sm border" style={{ background: LAB.ai2.colors[c] }} />
@@ -42,10 +43,12 @@ export function LabAi2Panel({ id }: { id: number }) {
     )
   }
   return (
-    <section aria-label={LAB.ai2.title} className="flex flex-col gap-2">
-      <h2 className="text-base font-semibold">{LAB.ai2.title}</h2>
+    <Card title={LAB.ai2.title}>
       {body}
-      <p className="text-xs text-muted-foreground">{LAB.ai2.note}</p>
-    </section>
+      <p className="text-sm text-muted-foreground">{LAB.ai2.notLevel}</p>
+      <More title={LAB.ai2.about}>
+        <p>{LAB.ai2.note}</p>
+      </More>
+    </Card>
   )
 }

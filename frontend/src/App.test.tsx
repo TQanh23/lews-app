@@ -41,7 +41,7 @@ describe("layout", () => {
       http.get("*/api/alerts", () => HttpResponse.json(PAGE)),
     )
     renderApp()
-    expect(await screen.findByText("Đang cập nhật liên tục")).toBeInTheDocument()
+    expect(await screen.findByText(STATUS_TEXT.LIVE.label)).toBeInTheDocument()
     expect(screen.getByRole("note")).toHaveTextContent(BANNERS.mixed)
     expect(screen.getByRole("heading", { name: "Tổng quan" })).toBeInTheDocument()
   })
@@ -71,10 +71,9 @@ describe("layout", () => {
 
 it("status parts", () => {
   expect(statusParts(STATUS)).toEqual([
-    "số đo tới 01/08/2017 03:10, tua nhanh 1/0,5 giờ mỗi giây",
+    "số đo tới 01/08/2017 03:10",
     "Nút giờ hiện tại: số đo tới 21/12/2026 09:50, chậm 2 giờ so với hiện tại",
     "Nút giờ hiện tại: chờ số liệu mưa",
-    "nhận cách đây 2 giây",
   ])
 })
 
