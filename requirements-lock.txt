@@ -46,7 +46,7 @@ platformdirs==4.16.0
 playwright==1.66.1
 plotly==6.7.0
 pluggy==1.7.0
-protobuf==7.37.0
+protobuf==7.37.1
 psycopg==3.3.8
 psycopg-binary==3.3.8
 pyarrow==26.0.1
