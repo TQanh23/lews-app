@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import type { AlertPage, Area, MapInfo, Meta, Node, Status } from "@/api/client"
 import { App } from "@/App"
-import { ABOUT, ALERT_VI, SOURCE_LINES, STATUS as STATUS_TEXT, type SourceKey } from "@/lib/labels"
+import { ABOUT, ALERT_VI, SENSOR, SOURCE_LINES, STATUS as STATUS_TEXT, type SourceKey } from "@/lib/labels"
 
 vi.mock("@/components/ProvinceMap", () => ({
   ClassLegend: () => null,
@@ -216,6 +216,31 @@ describe("step 7 pages", () => {
     fireEvent.click(screen.getByText(/Gửi tin:/))
     fireEvent.click(screen.getByLabelText(ALERT_VI.SENT))
     await waitFor(() => expect(urls.some((u) => u.searchParams.get("status") === "SENT")).toBe(true))
+  })
+
+  it("Tổng quan and Thông báo ask for the newest run of each node; the earlier runs only when opened", async () => {
+    const urls: URL[] = []
+    setupApi((u) => urls.push(u))
+    server.use(
+      http.get("*/api/alerts", ({ request }) => {
+        const url = new URL(request.url)
+        urls.push(url)
+        const page = { ...PAGE_1, next_cursor: null }
+        if (url.searchParams.get("runs") !== "earlier") return HttpResponse.json(page)
+        return HttpResponse.json({ ...page, items: page.items.map((a) => ({ ...a, run_id: 0, text: "Tin vòng cũ" })) })
+      }),
+    )
+    const { unmount } = renderAt("/tong-quan")
+    expect(await screen.findByText("2 lần báo")).toBeInTheDocument()
+    expect(urls.map((u) => u.searchParams.get("runs"))).toEqual(urls.map(() => "latest"))
+    unmount()
+
+    renderAt("/thong-bao")
+    expect(await screen.findByText("2 lần báo")).toBeInTheDocument()
+    expect(urls.some((u) => u.searchParams.get("runs") === "earlier")).toBe(false)
+    expect(screen.queryByText("Tin vòng cũ")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText(SENSOR.earlier))
+    expect(await screen.findAllByText("Tin vòng cũ")).toHaveLength(2)
   })
 
   it("MapPage goes to the chosen district and back, and says what the map is", async () => {

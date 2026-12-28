@@ -141,6 +141,7 @@ def test_alerts_filters(filled):
 
 def test_alerts_validation(filled):
     c = client(filled[0])
+    assert c.get("/api/alerts", params={"runs": "x"}).status_code == 422
     assert c.get("/api/alerts", params={"limit": 0}).status_code == 422
     assert c.get("/api/alerts", params={"limit": 201}).status_code == 422
     assert c.get("/api/alerts", params={"cursor": "x"}).status_code == 422
@@ -177,3 +178,27 @@ def test_alerts_of_one_run(filled):
         body = c.get("/api/alerts", params={"run_id": rid, "limit": 200}).json()
         assert {a["event_id"] for a in body["items"]} == want and body["total"] == len(want)
         assert all(a["run_id"] == rid for a in body["items"])
+
+
+def test_alerts_latest_and_earlier_runs(empty):
+    """A replay in a loop writes the same alerts in every round: latest = newest run per node, earlier = the rest."""
+    url, st = empty
+    t = pd.Timestamp("2017-07-03", tz="UTC")
+    rows = []
+    for node in ("A", "A", "B", "A", None):  # runs 1 to 5; the last one is not claimed yet
+        rid = st.request_run({}, 1, 0)
+        if node:
+            st.update_run(rid, node_id=node)
+            rows += [{"run_id": rid, "event_id": f"e{i}", "ts_utc": t + pd.Timedelta(hours=i), "level": "DANGER", "kind": "RAISE",
+                      "decision": "NOTIFY", "status": "BACKFILL" if i == 0 else "DRY_RUN", "detected_wall": t} for i in range(3)]
+    st.insert_alerts(rows)
+    c = client(url)
+    every = _walk_alerts(c, limit=2)[1]
+    latest_pages, latest = _walk_alerts(c, runs="latest", limit=2)
+    earlier_pages, earlier = _walk_alerts(c, runs="earlier", limit=2)
+    assert {r for r, _ in latest} == {3, 4} and latest_pages[0]["total"] == 4
+    assert {r for r, _ in earlier} == {1, 2} and earlier_pages[0]["total"] == 4
+    assert sorted(latest + earlier) == sorted(every) and len(set(every)) == 8
+    assert [k for k in every if k in latest] == latest  # same order as the full feed
+    assert latest_pages[0]["facets"]["nodes"] == ["A", "B"]
+    assert {r for r, _ in _walk_alerts(c, runs="latest", node_id="A")[1]} == {4}

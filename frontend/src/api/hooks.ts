@@ -40,9 +40,10 @@ export const useMeta = () => useQuery({ queryKey: ["meta"], queryFn: getMeta, ..
 export const useMapInfo = () => useQuery({ queryKey: ["map"], queryFn: getMapInfo, ...once })
 export const useDistricts = () => useQuery({ queryKey: ["districts"], queryFn: getDistricts, ...once })
 
-/** The newest 200 messages (BACKFILL excluded by the API), for the new-message pop-ups. */
+/** Messages of the newest run of each node (BACKFILL excluded by the API), for the pop-ups and the last bouts. Without
+ *  `runs`, the older rounds of a replay in a loop fill the 200 rows and a new message is not among them. */
 export const useLatestAlerts = () =>
-  useQuery({ queryKey: ["alerts", "latest"], queryFn: () => getAlerts({ limit: 200 }), ...live })
+  useQuery({ queryKey: ["alerts", "latest"], queryFn: () => getAlerts({ runs: "latest", limit: 200 }), ...live })
 
 /** Messages of one run (the newest run of the node): older replay loops must not push them out of the page. */
 export const useRunAlerts = (runId: number | undefined) =>
@@ -53,12 +54,13 @@ export const useRunAlerts = (runId: number | undefined) =>
     ...live,
   })
 
-export const useAlertFeed = (f: { nodes: string[]; statuses: string[]; includeBackfill: boolean }) =>
+export const useAlertFeed = (f: { runs: "latest" | "earlier"; nodes: string[]; statuses: string[]; includeBackfill: boolean }) =>
   useInfiniteQuery({
     queryKey: ["alerts", "feed", f],
     queryFn: ({ pageParam }) =>
       getAlerts({
         limit: 200, // the page groups them into bouts
+        runs: f.runs,
         node_id: f.nodes.join(",") || undefined,
         status: f.statuses.join(",") || undefined,
         include_backfill: f.includeBackfill,

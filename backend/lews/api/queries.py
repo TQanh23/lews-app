@@ -78,9 +78,12 @@ def states(st: Store, node_id: str, days: int = 7) -> dict | None:
 
 
 def alerts(st: Store, node_ids: list[str] | None = None, run_id: int | None = None, statuses: list[str] | None = None,
-           include_backfill: bool = False, limit: int = 50,
+           runs: str | None = None, include_backfill: bool = False, limit: int = 50,
            cur: tuple[datetime, int, str] | None = None) -> dict:
-    """Paged alert feed joined with live_run, ordered as Store.all_alerts (ts_utc DESC, run_id DESC, event_id ASC)."""
+    """Paged alert feed joined with live_run, ordered as Store.all_alerts (ts_utc DESC, run_id DESC, event_id ASC).
+
+    runs: "latest" = the newest run of each node, "earlier" = all others (a looping replay writes the same alerts again
+    in every round), None = both."""
     a, r = LIVE_ALERT, LIVE_RUN
     src = a.outerjoin(r, a.c.run_id == r.c.run_id)
     base = [] if include_backfill else [a.c.status != "BACKFILL"]
@@ -89,6 +92,9 @@ def alerts(st: Store, node_ids: list[str] | None = None, run_id: int | None = No
         filt.append(r.c.node_id.in_(node_ids))
     if run_id is not None:
         filt.append(a.c.run_id == run_id)
+    if runs:
+        newest = select(func.max(r.c.run_id)).where(r.c.node_id.is_not(None)).group_by(r.c.node_id)
+        filt.append(a.c.run_id.in_(newest) if runs == "latest" else a.c.run_id.not_in(newest))
     if statuses:
         filt.append(a.c.status.in_(statuses))
 
