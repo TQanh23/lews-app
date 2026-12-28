@@ -143,6 +143,8 @@ export const SENSOR = {
   now: "Cảm biến lúc này",
   grouped: "Các lần báo của cùng một nút cách nhau không quá 6 giờ được gộp thành một đợt.",
   simNodes: "Nút mô phỏng",
+  latestOnly: "Danh sách chính chỉ gồm lần chạy mới nhất của mỗi nút. Nút phát lại chạy lặp vòng nên vòng nào cũng báo giống nhau.",
+  earlier: "Các lần chạy trước",
   labAlerts: "Cảnh báo của nút thí nghiệm",
 } as const
 
@@ -276,7 +278,8 @@ export const ALERTS_TEXT = {
   backfillLabel: "Hiện cả số đo cũ",
   backfillHelp: "Các lần báo tính từ số đo cũ, nạp ngay khi nút bắt đầu: ghi lại, không gửi.",
   eventUnit: "lần báo",
-  empty: "Chưa có thông báo.",
+  empty: "Lần chạy mới nhất chưa có thông báo.",
+  emptyEarlier: "Không có thông báo nào ở các lần chạy trước.",
   allPlaceholder: "tất cả",
 } as const
 
