@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 export function Card({ title, aside, children, className }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
@@ -15,12 +15,13 @@ export function Card({ title, aside, children, className }: { title?: ReactNode;
   )
 }
 
-/** The rest of a page, closed until asked for. */
-export function More({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) {
+/** The rest of a page, closed until asked for. `lazy`: the content (and its requests) starts at the first opening. */
+export function More({ title, children, open, lazy }: { title: string; children: ReactNode; open?: boolean; lazy?: boolean }) {
+  const [opened, setOpened] = useState(!lazy)
   return (
-    <details open={open} className="text-sm text-muted-foreground">
+    <details open={open} onToggle={() => setOpened(true)} className="text-sm text-muted-foreground">
       <summary className="w-fit cursor-pointer py-1 hover:text-foreground">{title}</summary>
-      <div className="mt-2 flex flex-col gap-3">{children}</div>
+      <div className="mt-2 flex flex-col gap-3">{opened && children}</div>
     </details>
   )
 }

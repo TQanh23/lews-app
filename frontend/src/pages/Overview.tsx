@@ -6,6 +6,7 @@ import { Card } from "@/components/Card"
 import { ClassLegend, ProvinceMap } from "@/components/ProvinceMap"
 import { SensorCard } from "@/components/SensorCard"
 import { alertedNames } from "@/lib/area"
+import { ALERTS_TEXT } from "@/lib/labels"
 
 /** Two answers, never merged (m17_5): the sensors now, the areas this week. The rest is one click away. */
 export function Overview() {
@@ -36,7 +37,7 @@ export function Overview() {
         {alerts?.items.length ? (
           <BoutList items={alerts.items} max={3} />
         ) : (
-          <p className="text-sm text-muted-foreground">Chưa có thông báo. Tin được soạn khi một nút lên mức Nguy cơ cao trở lên.</p>
+          <p className="text-sm text-muted-foreground">{ALERTS_TEXT.empty} Tin được soạn khi một nút lên mức Nguy cơ cao trở lên.</p>
         )}
       </Card>
     </div>
