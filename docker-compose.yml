@@ -219,7 +219,7 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  lab_ai2:  # m17_6: AI2 of Hoàng Khắc Anh Nhật in shadow; no database, no published port, nothing depends on it
+  lab_ai2:  # m17_6: AI2 of Hoàng Khắc Anh Nhật ; no database, no published port. m17_7: `lab` asks it for every packet but does not depend on it (tilt rule without it)
     build:
       context: .
       dockerfile: backend/Dockerfile.ai

@@ -30,6 +30,13 @@ def text(change_deg: float, epoch: float) -> str:
             "Thi nghiem trong phong, khong phai canh bao chinh thuc.")
 
 
+def ai_text(epoch: float) -> str:
+    """The same for an alert of the forecast (m17_7)."""
+    at = datetime.fromtimestamp(epoch, VN).strftime("%H:%M:%S %d/%m")
+    return (f"[THU NGHIEM] LEWS hop dat: AI doan co the sat trong 2 phut toi, luc {at}. "
+            "Thi nghiem trong phong, khong phai canh bao chinh thuc.")
+
+
 def deliver(ch, body: str) -> str:
     """SENT, DRY_RUN or FAILED (at least one recipient failed)."""
     try:

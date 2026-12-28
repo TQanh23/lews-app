@@ -57,12 +57,14 @@ def test_live_tables_equal_migration(table):
     assert orm == sql, f"{table}: store.TABLES {orm} != migrations {sql}"
 
 
-@pytest.mark.parametrize("table", ["lab_session", "lab_packet", "lab_alert"])
+@pytest.mark.parametrize("table", ["lab_session", "lab_packet", "lab_alert", "lab_forecast"])
 def test_lab_tables_equal_migration(table):
-    """m17_2: lews/lab/store.py TABLES = 008_lab_node.sql + 009_lab_alert.sql, as for the live tables."""
+    """m17_2: lews/lab/store.py TABLES = 008_lab_node.sql + 009_lab_alert.sql + 011_lab_forecast.sql, as for the live tables."""
     from lews.lab.store import TABLES
-    sql = {k: v for f in ("008_lab_node.sql", "009_lab_alert.sql")
-           for k, v in sql_tables((SQL.parent / f).read_text(encoding="utf-8")).items()}
+    text = [(SQL.parent / f).read_text(encoding="utf-8")
+            for f in ("008_lab_node.sql", "009_lab_alert.sql", "011_lab_forecast.sql")]
+    sql = {k: v for t in text for k, v in sql_tables(t).items()}
+    sql["lab_alert"] = sql["lab_alert"] + added_columns(text[-1])
     assert set(sql) == {t.name for t in TABLES}
     t = {x.name: x for x in TABLES}[table]
     assert [(c.name, not c.nullable) for c in t.columns] == sql[table]

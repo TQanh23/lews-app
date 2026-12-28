@@ -19,7 +19,7 @@ backend/
                  lsa2_8 lookup, node state), engine (reservoir chain), live (simulator, worker, store, rain feed),
                  notify (Zalo / SMS / dry-run), ai (R7 service + shadow), lab (real lab node), area (weekly area alert), db (migrations, loader), packs (pack readers)
   config/        sensor contract v2, node registry, simulator_v1 (generated in lews-system), warning_config, notify_config
-  db/migrations/ 001–009 SQL (never edit an applied file; add a new one)
+  db/migrations/ 001–011 SQL (never edit an applied file; add a new one)
   packs/         input data packs, byte-equal to lews-system: m16_1, m16_11, lsa2_8 rasters, m14_7 model manifest, GPM
   tests/         pytest (PostgreSQL tests behind the pg marker)
   Dockerfile, Dockerfile.ai
@@ -67,9 +67,11 @@ cd frontend; npm run dev        # open http://127.0.0.1:5173/nut-that
 
 With the real node: start `server.js` as usual and run `python -m lews.lab bridge --source http://<address of the server.js machine>:5000` instead of `replay`. With Docker: `docker compose --profile lab up -d` (page on `http://127.0.0.1:8088/nut-that`), plus `--profile lab-bridge` and `LEWS_LAB_SOURCE` in `.env` for the bridge. The service has no login: keep it on 127.0.0.1 or inside the lab network.
 
-Test alert (m17_3): when the tilt changes by at least 0.3° in 20 s, the page shows a red bar until somebody presses "Xác nhận"; "Bật âm báo" adds a sound. A replay raises alerts too, marked as such. The rule does not tell a slide from the vibration of the watering, and this is not an official warning. A test SMS or Zalo message is off by default and needs both `LEWS_LAB_CHANNEL=sms` (or `zalo`) and `LEWS_NOTIFY_SEND=1` in `.env`; a replay never sends.
+Test alert (m17_3, m17_7): when the forecast gives at least 0.5 for a slide within 2 minutes, or, for a packet it cannot score, when the tilt changes by at least 0.3° in 20 s, the page shows a red bar until somebody presses "Xác nhận"; "Bật âm báo" adds a sound. A replay raises alerts too, marked as such. Neither the forecast nor the rule surely tells a slide from the vibration of the watering, and this is not an official warning. A test SMS or Zalo message is off by default and needs both `LEWS_LAB_CHANNEL=sms` (or `zalo`) and `LEWS_NOTIFY_SEND=1` in `.env`; a replay never sends.
 
-AI2 in shadow (m17_6): the page also shows the class (Normal / Warning / Critical) that the model of Hoàng Khắc Anh Nhật (landside, module 8) gives each packet. It was trained on simulated data labelled by elapsed time and in the flume it follows the vibration, watering included: it raises no alert and sends nothing. Put his `best_landslide_classifier.joblib` (not in git, SHA256 in `backend/packs/lab_ai2/manifest.json`) in `backend/results/lab/ai2/`; the profile `lab` starts it, and without Docker run `cd backend; python -m lews.lab ai2`. Without it the page says AI2 is off.
+Forecast (m17_7, experimental): a small model (`backend/packs/lab_forecast`, learned from 8 measured runs) on tilt, vibration and the probabilities of AI2 below. Without AI2 the tilt rule takes over by itself; `forecast: rule` in `backend/config/lab_node.yaml` switches the model off.
+
+AI2 (m17_6): the page also shows the class (Normal / Warning / Critical) that the model of Hoàng Khắc Anh Nhật (landside, module 8) gives each packet. It was trained on simulated data labelled by elapsed time and in the flume it follows the vibration, watering included: the class raises no alert and sends nothing. Put his `best_landslide_classifier.joblib` (not in git, SHA256 in `backend/packs/lab_ai2/manifest.json`) in `backend/results/lab/ai2/`; the profile `lab` starts it, and without Docker run `cd backend; python -m lews.lab ai2`. Without it the page says AI2 is off.
 
 ## Known limits
 

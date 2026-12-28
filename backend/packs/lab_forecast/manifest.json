@@ -1,0 +1,32 @@
+{
+ "model_id": "m17_7_flume_logistic_ai2_aug_v1",
+ "file": "m17_7_flume_model_ai2.json",
+ "sha256": "1493dff5d77626451440110f3be0edf3dec71ea6e11d7949bd80952ef3f8b35a",
+ "source": "lews-system experiments/live/m17_7/m17_7_flume_model_ai2.json (plan amendment A2: variant V4, seed 17, frozen)",
+ "features": [
+  "dtilt20",
+  "dtilt60",
+  "tilt_abs",
+  "vib_log",
+  "gyro_ex",
+  "ai2_warning",
+  "ai2_critical"
+ ],
+ "threshold_selection": "fixed at 0.5 in flume_lr_plan.md section 4, not searched",
+ "ai2_sha256": "77f9dbf2719519e29d47ef125d0e760381800b1eb65a521a114917fa1f2d6a82",
+ "training_dataset": {
+  "what": "measured flume CSVs of Hoang Khac Anh Nhat (PHYSICAL_SENSOR_LAB), not in git; in lews-app: backend/results/lab/; plus 10 altered copies of each run (the copies are not runs)",
+  "sha256": {
+   "run1": "6f8b1457009b15bea7a044cf639a7db69a7f8e61c153857ddb9209d1ecba4907",
+   "run3": "ef0dff0576d99d38bf9ba73e249cebd758f8c1d8bb053674ed27e7b9637d11dd",
+   "run4": "8eb5c9bc5bc1acc27cc5dd90933de638f0f72e754a859d58819f76ff111ce6d7",
+   "run5": "1e9da75fad5d08189c263361415bc44469de1ccff4e1354197bc785baaaffe34",
+   "run6": "735c08d5e0e527625818eb7d934d6565a2d0aae5a8a6707ed997b7af84bf93ab",
+   "run7": "e958ca05e3cac11f6d2b34aae992f6c4b41f160011e1986b283648d44af87d7e",
+   "run8": "e3f5a3ca8efcceeca2d6c73e29a7f07a0e7cb98d3f07e668b9871f5afd2f9509",
+   "run9": "42348932d8b101edb70d406d4289fa9f032c2f39ac0f895c162be9bee35ec9fe"
+  }
+ },
+ "provenance": "PHYSICAL_SENSOR_LAB",
+ "status": "EXPLORATORY_N8"
+}

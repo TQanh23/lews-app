@@ -7,3 +7,4 @@ moisture:  # two-point calibration, relative moisture 0-100 %, derived from thre
   adc_wet: 1620
   status: chờ Anh Nhật xác nhận
 offline_after_s: 30
+forecast: ai  # m17_7: ai = the model of packs/lab_forecast with AI2, the tilt rule as fallback; rule = the tilt rule alone (m17_3)
