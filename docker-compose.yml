@@ -199,6 +199,7 @@ services:
     environment:
       <<: *app-env
       LEWS_LAB_DB_URL: ""  # .env may name the database of a run without Docker
+      LEWS_LAB_AI2_URL: http://lews-lab-ai2.internal:8701
     ports:
       - "${LEWS_LAB_BIND:-127.0.0.1}:8700:8700"
     networks:
@@ -213,6 +214,26 @@ services:
     depends_on:
       loader:
         condition: service_completed_successfully
+    restart: unless-stopped
+
+  lab_ai2:  # m17_6: AI2 of Hoàng Khắc Anh Nhật in shadow; no database, no published port, nothing depends on it
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.ai
+    image: lews-ai:sys_split2
+    profiles: ["lab"]
+    command: ["python", "-m", "lews.lab", "ai2", "--host", "0.0.0.0"]
+    volumes:
+      - ./backend/results/lab/ai2:/app/backend/results/lab/ai2:ro  # best_landslide_classifier.joblib, SHA256 vs packs/lab_ai2
+    networks:
+      default:
+        aliases: [lews-lab-ai2.internal]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8701/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   lab_bridge:  # reads GET /api/sensor/history of server.js; an empty LEWS_LAB_SOURCE stops it with the instruction

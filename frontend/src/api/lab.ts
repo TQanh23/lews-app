@@ -43,6 +43,12 @@ export interface LabAlert {
   acked_at: string | null
 }
 
+/** m17_6: AI2 of Anh Nhật in shadow, one class per packet. No alert reads it. */
+export type LabAi2 =
+  | { status: "OFF" }
+  | { status: "OK"; ts_utc: string[]; label: Ai2Class[]; proba: Record<Ai2Class, number[]>; in_domain: boolean[] }
+export type Ai2Class = "Normal" | "Warning" | "Critical"
+
 const labApi = axios.create({ baseURL: "/lab-api", timeout: 10_000 })
 // networkMode: the service may run on this machine, so a laptop without a network must still ask it.
 const live = { refetchInterval: 2_000, refetchIntervalInBackground: false, retry: 1, networkMode: "always" } as const
@@ -54,6 +60,13 @@ export const useLabSession = (id: number | undefined) =>
     queryKey: ["lab", "session", id],
     queryFn: () => labApi.get<LabSessionDetail>(`/sessions/${id}`).then((r) => r.data),
     enabled: id != null,
+    ...live,
+  })
+
+export const useLabAi2 = (id: number) =>
+  useQuery({
+    queryKey: ["lab", "ai2", id],
+    queryFn: () => labApi.get<LabAi2>(`/sessions/${id}/ai2`).then((r) => r.data),
     ...live,
   })
 

@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useLabSession, useLabSessions } from "@/api/lab"
+import { LabAi2Panel } from "@/components/LabAi2Panel"
 import { LabAlertTable, LabHeader } from "@/components/LabAlerts"
 import { LabChart } from "@/components/LabChart"
 import { fmt } from "@/lib/format"
@@ -99,6 +100,7 @@ export function LabPage() {
                 </tbody>
               </table>
             )}
+            <LabAi2Panel id={s.session_id} />
           </>
         )}
         <p className="text-xs text-muted-foreground">{LAB.rule}</p>

@@ -63,6 +63,17 @@ export const LAB = {
   off: "Dịch vụ nút thí nghiệm chưa bật",
   offHelp: "Các trang khác không phụ thuộc dịch vụ này. Bật bằng Docker (không dùng Docker: xem README):",
   offCommand: "docker compose --profile lab up -d",
+  // m17_6: AI2 in shadow. Its own colours, so its classes are not read as levels or alerts.
+  ai2: {
+    title: "AI2 chạy song song (thử nghiệm)",
+    off: "Dịch vụ AI2 chưa bật hoặc không trả lời. Cảnh báo của nút không phụ thuộc dịch vụ này.",
+    note:
+      "Mô hình của Hoàng Khắc Anh Nhật (rừng ngẫu nhiên, 7 đặc trưng), học từ dữ liệu mô phỏng với nhãn gán theo thời gian. " +
+      "Kết quả chỉ để đối chiếu, không bật cảnh báo và không gửi tin. Trên các lần đo trong máng, AI2 đổi sang Warning khi " +
+      "có rung, kể cả rung do tưới nước.",
+    colors: { Normal: "#D9D9D9", Warning: "#B2ABD2", Critical: "#542788" },
+    domain: (out: number, n: number) => `${out}/${n} gói nằm ngoài miền dữ liệu huấn luyện.`,
+  },
 } as const
 
 // m17_5: the two alerts, each on its own (not in lews_ui: Streamlit shows the sensor one only).
