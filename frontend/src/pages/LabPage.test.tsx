@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import type { LabAi2, LabAlert, LabSession, LabSessionDetail } from "@/api/lab"
 import { App } from "@/App"
-import { BANNERS, LAB } from "@/lib/labels"
+import { API_DOWN, BANNERS, LAB } from "@/lib/labels"
 
 vi.mock("@/components/ProvinceMap", () => ({ ProvinceMap: () => <div data-testid="map" /> }))
 
@@ -64,10 +64,9 @@ describe("Nút thật", () => {
     server.use(...lab([RADIO, REPLAY], { 2: "MOVING", 1: "OFFLINE" }))
     const { container } = open("/nut-that")
     expect(await screen.findByText("Đang dịch chuyển nhanh")).toBeInTheDocument()
-    expect(screen.getByText("Nhận qua LoRa")).toBeInTheDocument()
+    expect(screen.getByText(LAB.radio)).toBeInTheDocument()
     expect(screen.getByText("4 / 1")).toBeInTheDocument()
     const row = within(screen.getByRole("table", { name: "Các đợt dịch chuyển nhanh" })).getAllByRole("row")[1]
-    expect(row).toHaveTextContent("3")
     expect(row).toHaveTextContent("09:00:00")
     expect(row).toHaveTextContent("0,90")
     expect(screen.getByText(LAB.rule)).toBeInTheDocument()
@@ -110,8 +109,8 @@ describe("AI2 chạy song song (m17_6)", () => {
     server.use(http.get("*/lab-api/sessions/2/ai2", () => HttpResponse.json(AI2)), ...lab([RADIO], { 2: "STILL" }))
     const { container } = open("/nut-that")
     const panel = await screen.findByRole("region", { name: LAB.ai2.title })
-    await waitFor(() => expect(panel).toHaveTextContent("Gói cuối: Warning (xác suất 0,70, lúc 09:00:30). 2/2 gói nằm ngoài miền"))
-    expect(within(panel).getByRole("list")).toHaveTextContent("Normal: 1 góiWarning: 1 góiCritical: 0 gói")
+    await waitFor(() => expect(panel).toHaveTextContent("Lần đo cuối: lớp Warning (xác suất 0,70, lúc 09:00:30). 2/2 lần đo nằm ngoài vùng"))
+    expect(within(panel).getByRole("list")).toHaveTextContent("Normal: 1 lần đoWarning: 1 lần đoCritical: 0 lần đo")
     expect(panel).toHaveTextContent(LAB.ai2.note)
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(container.textContent).not.toMatch(/NORMAL|ADVISORY|WATCH|WARNING|DANGER/)
@@ -126,7 +125,7 @@ describe("AI2 chạy song song (m17_6)", () => {
 })
 
 describe("Cảnh báo thử nghiệm (m17_3)", () => {
-  const TEXT = "Cảnh báo thử nghiệm: đất trong máng dịch chuyển nhanh. Góc đổi 0,52° trong 20 s, lúc 14:44:58 (gói 7)."
+  const TEXT = "Cảnh báo thử nghiệm: đất trong máng dịch chuyển nhanh. Góc đổi 0,52° trong 20 giây, lúc 14:44:58."
   const table = () => screen.getByRole("table", { name: "Cảnh báo" })
 
   it("the red bar stays when the node is still again, and goes after the acknowledgement", async () => {
@@ -145,7 +144,7 @@ describe("Cảnh báo thử nghiệm (m17_3)", () => {
     expect(container.textContent).not.toMatch(/NORMAL|ADVISORY|WATCH|WARNING|DANGER/)
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument())
-    expect(table()).toHaveTextContent("24/12/2026 14:44:5870,52trực tiếp24/12/2026 14:46:00tắt")
+    expect(table()).toHaveTextContent("24/12/2026 14:44:580,52trực tiếp24/12/2026 14:46:00tắt")
   })
 
   it("one line per alert, and a replay says so", async () => {
@@ -155,7 +154,7 @@ describe("Cảnh báo thử nghiệm (m17_3)", () => {
     expect(within(bar).getAllByRole("button", { name: "Xác nhận" })).toHaveLength(2)
     expect(within(bar).getByText(TEXT)).toBeInTheDocument()
     expect(within(bar).getByText(/^Cảnh báo thử nghiệm \(phát lại dữ liệu đo\): /)).toBeInTheDocument()
-    await waitFor(() => expect(table()).toHaveTextContent("thử, không gửi"))
+    await waitFor(() => expect(table()).toHaveTextContent(LAB.messages.DRY_RUN))
   })
 
   it("the bar stays when the acknowledgement does not reach the service", async () => {
@@ -225,7 +224,7 @@ describe("banner", () => {
     open("/nut-that")
     expect(await screen.findByText("Đứng yên")).toBeInTheDocument()
     expect(screen.getByRole("note")).toHaveTextContent(LAB.banner)
-    expect(screen.queryByText("Không gọi được máy chủ API")).not.toBeInTheDocument()
+    expect(screen.queryByText(API_DOWN.label)).not.toBeInTheDocument()
   })
 
   it("a pop-up of a simulated node does not stay on the lab page", async () => {
@@ -244,7 +243,7 @@ describe("banner", () => {
     await waitFor(() => expect(sessionStorage.getItem("lews_seen_alerts")).toContain("e1"))
     items.push(alert("e2", "2017-07-02T00:00:00Z"))
     void client.refetchQueries({ queryKey: ["alerts", "latest"] })
-    expect(await screen.findByText(/Tin mới: DANGER/)).toBeInTheDocument()
+    expect(await screen.findByText(/Tin mới: N lên mức DANGER/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("link", { name: "Nút thật" }))
     expect(await screen.findByText("Đứng yên")).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText(/Tin mới/)).not.toBeInTheDocument())
@@ -256,7 +255,7 @@ describe("banner", () => {
     open(path)
     expect(screen.getByRole("note")).toHaveTextContent(BANNERS.replay)
     expect(screen.getByRole("link", { name: "Nút thật" })).toHaveAttribute("href", "/nut-that")
-    await waitFor(() => expect(screen.getByText("Không gọi được máy chủ API")).toBeInTheDocument(), { timeout: 4000 })
+    await waitFor(() => expect(screen.getByText(API_DOWN.label)).toBeInTheDocument(), { timeout: 4000 })
     expect(labCalls).not.toHaveBeenCalled()
   })
 })

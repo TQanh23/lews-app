@@ -172,10 +172,10 @@ describe("Overview and NodePage", () => {
     setupApi()
     renderAt("/tong-quan")
     expect(await screen.findByText("1 / 2")).toBeInTheDocument()
-    expect(screen.getByText("mức cao nhất, nút N1")).toBeInTheDocument()
-    const silentCard = screen.getByTitle("Số nút đang chạy mà gói cuối cách đây từ 1 giờ dữ liệu trở lên")
+    expect(screen.getByText("mức cao nhất,")).toBeInTheDocument()
+    const silentCard = screen.getByTitle("Số nút đang chạy mà số đo cuối cách đây từ 1 giờ trở lên")
     expect(silentCard).toHaveTextContent("1")
-    expect(screen.getAllByText("WARNING (Cảnh báo)").some((el) => el.tagName === "TD")).toBe(true)
+    expect(screen.getAllByTitle("WARNING").some((el) => el.closest("td") && el.textContent === "Cảnh báo")).toBe(true)
     expect(screen.getByText("🔔")).toBeInTheDocument()
   })
 
@@ -184,8 +184,8 @@ describe("Overview and NodePage", () => {
     renderAt("/theo-doi-nut/N1")
     expect(await screen.findByText(SENSOR.why.WARNING)).toBeInTheDocument()
     expect(screen.queryByText(/lớp nhạy cảm/)).not.toBeInTheDocument()
-    expect(screen.getByText("Mất tín hiệu nút 1,2 giờ")).toBeInTheDocument()
-    expect(await screen.findByText("Độ ẩm đất 60 cm (sau QC) · SIMULATED_SENSOR")).toBeInTheDocument()
+    expect(screen.getByText("Mất tín hiệu 1,2 giờ")).toBeInTheDocument()
+    expect(await screen.findByText(/^Độ ẩm đất ở 60 cm \(%\)/)).toBeInTheDocument()
   })
 
   it("selects N2 from ?node=N2 and shows empty state message", async () => {
@@ -193,7 +193,7 @@ describe("Overview and NodePage", () => {
     renderAt("/theo-doi-nut?node=N2")
     const select = (await screen.findByLabelText("Nút")) as HTMLSelectElement
     expect(select.value).toBe("N2")
-    expect(screen.getByText("Chưa có bin nào được xử lý.")).toBeInTheDocument()
+    expect(screen.getByText("Chưa có số đo nào được xử lý.")).toBeInTheDocument()
   })
 })
 
@@ -258,7 +258,7 @@ describe("area alert of the week (m17_5)", () => {
     setupApi()
     server.use(http.get("*/api/area", () => HttpResponse.error()))
     renderAt("/tong-quan")
-    expect(await screen.findByText("mức cao nhất, nút N1")).toBeInTheDocument()
+    expect(await screen.findByText("mức cao nhất,")).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText(AREA.failed)).toBeInTheDocument(), { timeout: 4000 })
   })
 })
@@ -278,14 +278,14 @@ describe("the real node among the sensor alerts (m17_5)", () => {
       http.get("*/lab-api/sessions", () => HttpResponse.json([SESSION])),
       http.get("*/lab-api/sessions/2", () => HttpResponse.json({ ...SESSION, state, n_lost: 1 })),
     )
-  const row = async () => (await screen.findByRole("link", { name: "LAB_NHAT_01" })).closest("tr")!
+  const row = async () => (await screen.findByRole("link", { name: "Nút thí nghiệm 01" })).closest("tr")!
 
   it("has its own state, not a level", async () => {
     setupApi()
     lab("STILL")
     renderAt("/tong-quan")
     const r = await row()
-    await waitFor(() => expect(r).toHaveTextContent("(nút thật)Đứng yên23/12/2026 09:00Nhận qua LoRa4 / 1––"))
+    await waitFor(() => expect(r).toHaveTextContent("đo thậtĐứng yên23/12/2026 09:00Nhận qua sóng LoRa4 / 1––"))
     expect(r.textContent).not.toMatch(/NORMAL|WARNING|DANGER/)
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })

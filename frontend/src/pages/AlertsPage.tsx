@@ -2,9 +2,10 @@ import { Fragment, useState } from "react"
 import { useAlertFacets, useAlertFeed, useMeta } from "@/api/hooks"
 import { AlertTable } from "@/components/AlertTable"
 import { LabAlertBar, LabAlertTable } from "@/components/LabAlerts"
+import { useLevelName } from "@/components/Names"
 import { MultiSelect } from "@/components/MultiSelect"
 import { SourceLines } from "@/components/SourceLines"
-import { ALERT_RULE, ALERT_VI, ALERTS_TEXT, SENSOR } from "@/lib/labels"
+import { ALERT_RULE, ALERT_VI, ALERTS_TEXT, SENSOR, nodeName } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
 export function AlertsPage() {
@@ -21,7 +22,7 @@ export function AlertsPage() {
   const items = pages.flatMap((p) => p.items)
   const total = firstPage?.total ?? 0
 
-  const minLevel = notify?.min_level != null ? String(notify.min_level) : "–"
+  const minLevel = useLevelName()(notify?.min_level as string | undefined)
   const cooldownH = notify?.cooldown_h != null ? String(notify.cooldown_h) : "–"
 
   return (
@@ -48,11 +49,12 @@ export function AlertsPage() {
         <MultiSelect
           label="Nút"
           options={facets?.nodes ?? []}
+          format={nodeName}
           value={selectedNodes}
           onChange={setSelectedNodes}
         />
         <MultiSelect
-          label="Trạng thái"
+          label="Gửi tin"
           options={facets?.statuses ?? []}
           format={(s) => ALERT_VI[s] ?? s}
           value={selectedStatuses}

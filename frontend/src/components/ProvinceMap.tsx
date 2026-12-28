@@ -17,8 +17,9 @@ import {
 import type { LevelInfo, MapInfo, Node } from "@/api/client"
 import { useDistricts, useMapInfo } from "@/api/hooks"
 import { fmt } from "@/lib/format"
-import { AREA, SUSC } from "@/lib/labels"
+import { AREA, SUSC, nodeName } from "@/lib/labels"
 import { vn } from "@/lib/time"
+import { useLevelName } from "./Names"
 
 interface DistrictProps {
   name_vn: string
@@ -62,10 +63,10 @@ function DistrictTooltip({ p, alerted }: { p: DistrictProps; alerted: boolean })
         <strong>{p.name_vn}</strong> (huyện cũ)
       </div>
       {alerted && <strong>{AREA.mapTooltip}</strong>}
-      <div>Diện tích hợp lệ: {fmt(p.valid_area_km2, 0)} km²</div>
-      <div>Trong 10 % điểm cao nhất tỉnh (High): {fmt(100 * p.share_top10, 1)} %</div>
-      <div>Trong 20 % điểm cao nhất (High + Medium): {fmt(100 * p.share_top20, 1)} %</div>
-      <div>Ngoài miền huấn luyện: {fmt(100 * p.share_outside_domain, 1)} %</div>
+      <div>Diện tích có dữ liệu: {fmt(p.valid_area_km2, 0)} km²</div>
+      <div>Nhạy cảm cao: {fmt(100 * p.share_top10, 1)} %</div>
+      <div>Nhạy cảm cao và trung bình: {fmt(100 * p.share_top20, 1)} %</div>
+      <div>Vùng kém tin cậy: {fmt(100 * p.share_outside_domain, 1)} %</div>
       <div className="text-[0.85em]">Mô tả bản đồ, không phải xếp hạng rủi ro.</div>
     </div>
   )
@@ -100,6 +101,7 @@ export function ProvinceMap({
   /** former districts of the area alert (m17_5) */
   alerted?: string[]
 }) {
+  const levelName = useLevelName()
   const info = useMapInfo().data
   const districts = useDistricts().data
 
@@ -191,16 +193,16 @@ export function ProvinceMap({
                     radius={8}
                     pathOptions={{ color: "#000000", weight: 2, fill: true, fillColor, fillOpacity: 1 }}
                   >
-                    <Tooltip>{`${n.node_id}: mức ${lev ?? "–"}`}</Tooltip>
+                    <Tooltip>{`${nodeName(n.node_id)}: ${levelName(lev)}`}</Tooltip>
                     <Popup>
                       <div className="text-xs leading-snug">
                         <div>
-                          <strong>{n.node_id}</strong>
+                          <strong title={n.node_id}>{nodeName(n.node_id)}</strong>
                         </div>
                         <div>
-                          Mức: <strong>{lev ?? "–"}</strong>
+                          Mức: <strong title={lev}>{levelName(lev)}</strong>
                         </div>
-                        <div>Thời điểm dữ liệu: {vn(n.state?.ts_utc)} (giờ VN)</div>
+                        <div>Thời điểm: {vn(n.state?.ts_utc)} (giờ VN)</div>
                       </div>
                     </Popup>
                   </CircleMarker>

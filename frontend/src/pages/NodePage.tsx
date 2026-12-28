@@ -1,13 +1,14 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router"
 import { useLevels, useNodes, useNodeStates, useRunAlerts, useSensorLevels } from "@/api/hooks"
 import { AlertTable } from "@/components/AlertTable"
 import { LevelBadge } from "@/components/LevelBadge"
+import { LevelName, Tag } from "@/components/Names"
 import { NodeChart } from "@/components/NodeChart"
 import { SourceLines } from "@/components/SourceLines"
 import { Swatches } from "@/components/Swatches"
 import { fmt } from "@/lib/format"
-import { NODE_STATUS, SENSOR } from "@/lib/labels"
+import { NODE_STATUS, SENSOR, SIM, nodeName } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
 const WINDOWS = [3, 7, 14, 60] as const
@@ -30,7 +31,7 @@ export function NodePage() {
   const nodeAlerts = selected
     ? (alertsQuery.data?.items ?? []).filter((a) => a.run_id === selected.run_id)
     : []
-  const levelSwatches: [string, string][] = useSensorLevels().map((l) => [l.color, l.code])
+  const levelSwatches: [string, ReactNode][] = useSensorLevels().map((l) => [l.color, <LevelName code={l.code} />])
 
   return (
     <section className="flex flex-col gap-3">
@@ -57,12 +58,12 @@ export function NodePage() {
             >
               {!selected && selectedId && (
                 <option value={selectedId} disabled>
-                  {selectedId}
+                  {nodeName(selectedId)}
                 </option>
               )}
               {nodes.map((x) => (
                 <option key={x.node_id} value={x.node_id}>
-                  {x.node_id}
+                  {nodeName(x.node_id)}
                 </option>
               ))}
             </select>
@@ -75,7 +76,7 @@ export function NodePage() {
           ) : (
             <>
               <p className="text-sm">
-                Nút <code>{selected.node_id}</code> · {NODE_STATUS[selected.run_status] ?? selected.run_status} · QC <code>{selected.qc ?? "–"}</code>
+                <span title={`${selected.node_id} · ${selected.qc ?? "–"}`}>{nodeName(selected.node_id)}</span> <Tag>{SIM}</Tag> · {NODE_STATUS[selected.run_status] ?? selected.run_status}
               </p>
 
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -85,25 +86,25 @@ export function NodePage() {
                       {SENSOR.why[selected.state.level]}
                     </LevelBadge>
                     <div className="rounded-md border p-3">
-                      <div className="text-xs text-muted-foreground" title="Giá trị sau QC của bin cuối đã xử lý">
-                        Độ ẩm 60 cm
+                      <div className="text-xs text-muted-foreground" title="Số đo cuối đã xử lý">
+                        Độ ẩm đất ở 60 cm (%)
                       </div>
                       <div className="mt-1 text-2xl font-semibold">{fmt(selected.state.value_60, 1)}</div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        WSR {selected.state.wsr_alarm ? "bật" : "tắt"} · nghiêng W3{" "}
-                        {selected.state.w3_alarm ? "bật" : "tắt"} · cảm biến{" "}
-                        {selected.state.health_ok ? "OK" : "không OK"}
+                        Luật ẩm và mưa: {selected.state.wsr_alarm ? "đang báo" : "không báo"} · Luật nghiêng:{" "}
+                        {selected.state.w3_alarm ? "đang báo" : "không báo"} · Cảm biến:{" "}
+                        {selected.state.health_ok ? "tốt" : "chưa đủ tin cậy"}
                       </p>
                     </div>
                     <div className="rounded-md border p-3">
-                      <div className="text-xs text-muted-foreground">Mưa 72 h (mm)</div>
+                      <div className="text-xs text-muted-foreground">Mưa cộng 72 giờ (mm)</div>
                       <div className="mt-1 text-2xl font-semibold">{fmt(selected.state.rain_72h, 0)}</div>
                     </div>
                   </>
                 ) : (
                   <>
                     <div className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
-                      Chưa có bin nào được xử lý.
+                      Chưa có số đo nào được xử lý.
                     </div>
                     <div className="hidden md:block" />
                     <div className="hidden md:block" />
@@ -111,7 +112,7 @@ export function NodePage() {
                 )}
 
                 <div className="rounded-md border p-3">
-                  <div className="text-xs text-muted-foreground">Gói nhận / mất</div>
+                  <div className="text-xs text-muted-foreground">Số đo nhận / mất</div>
                   <div className="mt-1 text-2xl font-semibold">
                     {selected.packets} / {selected.lost}
                   </div>
@@ -119,7 +120,7 @@ export function NodePage() {
                     selected.silent_min >= 60 &&
                     selected.run_status === "RUNNING" && (
                       <div className="mt-2 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900">
-                        Mất tín hiệu nút {fmt(selected.silent_min / 60, 1)} giờ
+                        Mất tín hiệu {fmt(selected.silent_min / 60, 1)} giờ
                       </div>
                     )}
                 </div>
@@ -128,7 +129,7 @@ export function NodePage() {
               {selected.state && (
                 <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-medium">Khung đồ thị (ngày)</span>
+                    <span className="font-medium">Đồ thị của số ngày gần nhất</span>
                     {WINDOWS.map((d) => (
                       <button
                         key={d}

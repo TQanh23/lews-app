@@ -23,7 +23,7 @@ export function LabAlertBar() {
         <div role="alert" className="flex flex-col gap-2 rounded-md bg-red-700 px-4 py-3 text-sm text-white">
           {open.map((a) => (
             <div key={a.alert_id} className="flex flex-wrap items-center justify-between gap-2">
-              <b>{LAB.alert(fmt(a.change_deg, 2), vnClock(a.ts_utc), a.packet_seq, a.mode === "REPLAY")}</b>
+              <b>{LAB.alert(fmt(a.change_deg, 2), vnClock(a.ts_utc), a.mode === "REPLAY")}</b>
               <Button variant="outline" className="text-foreground" disabled={ack.isPending} onClick={() => ack.mutate(a.alert_id)}>
                 {LAB.ack}
               </Button>
@@ -64,8 +64,7 @@ export function LabAlertTable({ title = "Cảnh báo" }: { title?: string }) {
             <thead>
               <tr className="border-b text-xs text-muted-foreground">
                 <th className="py-2 pr-3 font-medium">giờ (giờ VN)</th>
-                <th className="py-2 pr-3 font-medium">gói</th>
-                <th className="py-2 pr-3 font-medium">góc đổi trong 20 s (°)</th>
+                <th className="py-2 pr-3 font-medium">góc đổi trong 20 giây (°)</th>
                 <th className="py-2 pr-3 font-medium">nguồn</th>
                 <th className="py-2 pr-3 font-medium">đã xác nhận lúc</th>
                 <th className="py-2 font-medium">tin nhắn</th>
@@ -74,8 +73,7 @@ export function LabAlertTable({ title = "Cảnh báo" }: { title?: string }) {
             <tbody>
               {data.map((a) => (
                 <tr key={a.alert_id} className="border-b">
-                  <td className="py-1.5 pr-3">{dateClock(a.ts_utc)}</td>
-                  <td className="py-1.5 pr-3">{a.packet_seq}</td>
+                  <td className="py-1.5 pr-3" title={`gói ${a.packet_seq}`}>{dateClock(a.ts_utc)}</td>
                   <td className="py-1.5 pr-3">{fmt(a.change_deg, 2)}</td>
                   <td className="py-1.5 pr-3">{LAB.modes[a.mode]}</td>
                   <td className="py-1.5 pr-3">{dateClock(a.acked_at)}</td>
