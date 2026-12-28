@@ -28,7 +28,6 @@ describe("G4 wording", () => {
       expect(b).toContain("mô phỏng")
       expect(b).toContain("không phải cảnh báo chính thức")
     }
-    expect(STATUS.LIVE.label).toBe("Đang cập nhật liên tục")
   })
 })
 

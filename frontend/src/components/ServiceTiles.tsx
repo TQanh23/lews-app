@@ -14,23 +14,23 @@ export function ServiceTiles() {
         const s = data?.services.find((x) => x.service === name)
         const ok = s?.ok ?? false
         return (
-          <div key={name} className="rounded-md border px-3 py-2">
+          <div key={name}>
             <div>
               <span aria-hidden="true">{ok ? "🟢" : "🔴"} </span>
               <strong>{label}</strong>
             </div>
-            <div className="text-xs text-muted-foreground">
+            <div className="text-xs opacity-75">
               {s?.updated_wall != null ? `hoạt động ${fmt(s.age_s, 0)} giây trước` : "chưa chạy"}
             </div>
           </div>
         )
       })}
-      <div className="rounded-md border px-3 py-2">
+      <div>
         <div>
           <span aria-hidden="true">🗄️ </span>
           <strong>Lưu dữ liệu</strong>
         </div>
-        <div className="text-xs text-muted-foreground" title={data?.db}>
+        <div className="text-xs opacity-75" title={data?.db}>
           {data?.db ? "đang hoạt động" : "–"}
         </div>
       </div>

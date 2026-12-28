@@ -1,6 +1,5 @@
 import { useMeta, useSensorLevels } from "@/api/hooks"
 import { LevelName, useLevelName } from "@/components/Names"
-import { SourceLines } from "@/components/SourceLines"
 import { Swatches } from "@/components/Swatches"
 import { ABOUT, AREA, SENSOR } from "@/lib/labels"
 
@@ -172,7 +171,6 @@ export function AboutPage() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <SourceLines keys={["node", "rain", "clock", "site"]} open />
         <p className="text-xs text-muted-foreground">{ABOUT.lsa}</p>
       </div>
 

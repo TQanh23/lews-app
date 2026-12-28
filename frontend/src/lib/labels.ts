@@ -70,6 +70,7 @@ export const LAB = {
   soundOn: "Bật âm báo",
   soundOff: "Tắt âm báo",
   modes: { LIVE: "trực tiếp", REPLAY: "phát lại" },
+  tab: "Nút thí nghiệm",
   messages: {
     OFF: "tắt", PENDING: "đang gửi", DRY_RUN: "chạy thử, không gửi", SENT: "đã gửi", FAILED: "lỗi", INTERRUPTED: "bị ngắt",
   },
@@ -161,7 +162,7 @@ export const SOURCE_TITLE = "Nguồn dữ liệu"
 export type SourceKey = keyof typeof SOURCE_LINES
 
 export const STATUS = {
-  LIVE: { color: "#2ECC71", label: "Đang cập nhật liên tục" },
+  LIVE: { color: "#2ECC71", label: "Đang cập nhật" },
   PAUSED: { color: "#F1C40F", label: "Tạm dừng, không có số đo mới" },
   DOWN: { color: "#E74C3C", label: "Hệ thống ngừng nhận số đo" },
 } as const

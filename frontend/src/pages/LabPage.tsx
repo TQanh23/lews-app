@@ -3,6 +3,7 @@ import { useLabSession, useLabSessions } from "@/api/lab"
 import { LabAi2Panel } from "@/components/LabAi2Panel"
 import { LabAlertTable, LabHeader } from "@/components/LabAlerts"
 import { LabChart } from "@/components/LabChart"
+import { NodeTabs } from "@/components/NodeTabs"
 import { fmt } from "@/lib/format"
 import { LAB } from "@/lib/labels"
 import { labState, sourceText } from "@/lib/lab"
@@ -108,6 +109,7 @@ export function LabPage() {
   }
   return (
     <section className="flex flex-col gap-3">
+      <NodeTabs selected="lab" />
       <LabHeader />
       {body}
     </section>

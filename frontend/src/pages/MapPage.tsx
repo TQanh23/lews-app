@@ -3,7 +3,6 @@ import { useAreaBulletin, useDistricts, useLevels, useMapInfo, useNodes, useSens
 import { AreaHeading, AreaPanel } from "@/components/AreaPanel"
 import { LevelName, NodeName } from "@/components/Names"
 import { ProvinceMap } from "@/components/ProvinceMap"
-import { SourceLines } from "@/components/SourceLines"
 import { Swatches } from "@/components/Swatches"
 import { alertedNames } from "@/lib/area"
 import { AREA, CLASS_RULE, CLASS_VI, MAP_MORE, NOT_WARNING, OUTSIDE_SHARE, PROVINCE, SUSC } from "@/lib/labels"
@@ -133,7 +132,6 @@ export function MapPage() {
       )}
       <AreaHeading />
       <AreaPanel area={area} />
-      <SourceLines keys={["node", "rain", "site"]} />
     </section>
   )
 }
