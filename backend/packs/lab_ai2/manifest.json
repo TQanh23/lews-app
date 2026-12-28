@@ -1,0 +1,69 @@
+{
+ "model_id": "landside_module_08_AI2",
+ "author": "Hoàng Khắc Anh Nhật",
+ "algorithm": "RandomForestClassifier",
+ "file": "best_landslide_classifier.joblib",
+ "sha256": "77f9dbf2719519e29d47ef125d0e760381800b1eb65a521a114917fa1f2d6a82",
+ "source": {
+  "repo": "HoangKhacAnhNhat/landside",
+  "commit": "d3e86b0",
+  "path": "outputs/module_08/landslide_prediction/best_landslide_classifier.joblib"
+ },
+ "libraries": {
+  "scikit-learn": "1.8.0",
+  "joblib": "1.5.3"
+ },
+ "training_dataset": {
+  "path": "outputs/module_06/dataset_B_landslide/dataset_B_landslide_train.csv",
+  "sha256": "e43212d44e41849fee5136ca1c05ea36ad6ed946d1e79f858ba09bc4d851ea40",
+  "rows": 419,
+  "provenance": "SIMULATED_SENSOR"
+ },
+ "label": "landslide_state: trạng thái gán theo tỷ lệ thời gian của kịch bản (0,20 / 0,50 / 0,85), không phải quan sát sạt lở",
+ "threshold_selection": "không có ngưỡng: lấy lớp có xác suất lớn nhất",
+ "classes": [
+  "Normal",
+  "Warning",
+  "Critical"
+ ],
+ "features": [
+  "feature_soil_moisture_percent",
+  "predicted_pore_pressure_kpa",
+  "acc_magnitude_mean_g",
+  "dynamic_rms_g",
+  "dynamic_variance_m_s4",
+  "gyro_rms_deg_s",
+  "tilt_reference_mean_deg"
+ ],
+ "train_range": {
+  "feature_soil_moisture_percent": [
+   20.0,
+   21.666666666666668
+  ],
+  "predicted_pore_pressure_kpa": [
+   1.814778223905205,
+   1.9642521139444966
+  ],
+  "acc_magnitude_mean_g": [
+   0.9994531588803716,
+   1.0018090754934807
+  ],
+  "dynamic_rms_g": [
+   0.0043484130552262,
+   0.0547324268808381
+  ],
+  "dynamic_variance_m_s4": [
+   0.0002092344100974,
+   0.0394644251505464
+  ],
+  "gyro_rms_deg_s": [
+   0.2034110116422484,
+   1.973592893339254
+  ],
+  "tilt_reference_mean_deg": [
+   0.031993567255,
+   4.05150671
+  ]
+ },
+ "role": "SHADOW"
+}

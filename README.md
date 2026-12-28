@@ -55,7 +55,7 @@ Docker: copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, then `docker com
 
 Neither reads the other. Before the first build with m17_5, stop the running runs (`python -m lews.live status`, then `stop <RUN_ID>`), so that no run mixes old fused levels with sensor levels.
 
-## Real lab node (m17_2, m17_3)
+## Real lab node (m17_2, m17_3, m17_6)
 
 The page "Nút thật" of the React app (plus one row on "Tổng quan" and its alerts on "Thông báo") shows one real sensor node in a flume, made by Hoàng Khắc Anh Nhật (ESP32, MPU6050, capacitive soil sensor, LoRa). It has its own service (`lews.lab`, port 8700) and tables, off by default, and never enters the levels or the messages of the simulated chain. Replay of a measured CSV, no hardware and no Docker, one window per command (the CSVs are not in this public repo):
 
@@ -68,6 +68,8 @@ cd frontend; npm run dev        # open http://127.0.0.1:5173/nut-that
 With the real node: start `server.js` as usual and run `python -m lews.lab bridge --source http://<address of the server.js machine>:5000` instead of `replay`. With Docker: `docker compose --profile lab up -d` (page on `http://127.0.0.1:8088/nut-that`), plus `--profile lab-bridge` and `LEWS_LAB_SOURCE` in `.env` for the bridge. The service has no login: keep it on 127.0.0.1 or inside the lab network.
 
 Test alert (m17_3): when the tilt changes by at least 0.3° in 20 s, the page shows a red bar until somebody presses "Xác nhận"; "Bật âm báo" adds a sound. A replay raises alerts too, marked as such. The rule does not tell a slide from the vibration of the watering, and this is not an official warning. A test SMS or Zalo message is off by default and needs both `LEWS_LAB_CHANNEL=sms` (or `zalo`) and `LEWS_NOTIFY_SEND=1` in `.env`; a replay never sends.
+
+AI2 in shadow (m17_6): the page also shows the class (Normal / Warning / Critical) that the model of Hoàng Khắc Anh Nhật (landside, module 8) gives each packet. It was trained on simulated data labelled by elapsed time and in the flume it follows the vibration, watering included: it raises no alert and sends nothing. Put his `best_landslide_classifier.joblib` (not in git, SHA256 in `backend/packs/lab_ai2/manifest.json`) in `backend/results/lab/ai2/`; the profile `lab` starts it, and without Docker run `cd backend; python -m lews.lab ai2`. Without it the page says AI2 is off.
 
 ## Known limits
 
