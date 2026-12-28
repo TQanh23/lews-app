@@ -25,14 +25,14 @@ export function StatusBar() {
   }
   const { color, label } = apiDown ? API_DOWN : STATUS[state]
   return (
-    <div role="status" aria-live="polite" title={data ? `Trang làm mới lúc ${vnClock(data.server_now_utc)}` : undefined} className="flex items-center gap-2.5 rounded-md border px-3 py-1.5 text-sm">
+    <div role="status" aria-live="polite" title={data ? `Trang làm mới lúc ${vnClock(data.server_now_utc)}` : undefined} className="flex flex-wrap items-center gap-x-2 text-sm">
       <span
         aria-hidden="true"
-        className={`inline-block size-3 shrink-0 rounded-full ${state === "LIVE" && !isPending ? "lews-pulse" : ""}`}
+        className={`inline-block size-2.5 shrink-0 rounded-full ${state === "LIVE" && !isPending ? "lews-pulse" : ""}`}
         style={{ background: color }}
       />
-      <b>{isPending ? "…" : label}</b>
-      <span className="text-muted-foreground">{detail}</span>
+      <b className="font-medium">{isPending ? "…" : label}</b>
+      <span className="opacity-75">{detail}</span>
     </div>
   )
 }

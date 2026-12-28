@@ -20,10 +20,10 @@ export function LabAlertBar() {
   const lost = isError || (live && node?.state === "OFFLINE")
   if (open.length === 0) return null
   return (
-        <div role="alert" className="flex flex-col gap-2 rounded-md bg-red-700 px-4 py-3 text-sm text-white">
+        <div role="alert" className="flex flex-col gap-2 rounded-lg bg-red-700 px-4 py-3 text-sm text-white">
           {open.map((a) => (
-            <div key={a.alert_id} className="flex flex-wrap items-center justify-between gap-2">
-              <b>{LAB.alert(fmt(a.change_deg, 2), vnClock(a.ts_utc), a.mode === "REPLAY")}</b>
+            <div key={a.alert_id} className="flex items-center justify-between gap-4">
+              <b className="font-medium">{LAB.alert(fmt(a.change_deg, 2), vnClock(a.ts_utc), a.mode === "REPLAY")}</b>
               <Button variant="outline" className="text-foreground" disabled={ack.isPending} onClick={() => ack.mutate(a.alert_id)}>
                 {LAB.ack}
               </Button>
@@ -35,27 +35,21 @@ export function LabAlertBar() {
   )
 }
 
-/** The open alerts, the title of the page and the switch of the sound. */
-export function LabHeader() {
+/** The switch of the sound. */
+export function LabSound() {
   const alarm = useAlarm((useLabAlerts().data ?? []).some((a) => !a.acked_at))
   return (
-    <>
-      <LabAlertBar />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Nút thật</h1>
-        <Button variant="outline" onClick={alarm.toggle}>
-          {alarm.on ? LAB.soundOff : LAB.soundOn}
-        </Button>
-      </div>
-    </>
+    <Button variant="outline" onClick={alarm.toggle}>
+      {alarm.on ? LAB.soundOff : LAB.soundOn}
+    </Button>
   )
 }
 
-export function LabAlertTable({ title = "Cảnh báo" }: { title?: string }) {
+export function LabAlertTable() {
+  const title = "Cảnh báo của nút thí nghiệm"
   const { data } = useLabAlerts()
   return (
     <>
-      <h2 className="text-base font-semibold">{title}</h2>
       {!data?.length ? (
         <p className="text-sm text-muted-foreground">Chưa có cảnh báo nào.</p>
       ) : (

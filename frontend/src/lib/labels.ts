@@ -57,9 +57,8 @@ export const LAB = {
   },
   radio: "Nhận qua sóng LoRa",
   replay: "Phát lại dữ liệu đo ngày",
-  rule:
-    "Báo khi độ nghiêng đổi ít nhất 0,3° trong 20 giây. Ngưỡng chọn từ 2 lần đo, thử trên 5 lần sau đó. Chưa phân biệt " +
-    "được đất trượt với rung do bắt đầu tưới.",
+  cannotTell: "Luật nghiêng chưa phân biệt được đất trượt với rung do bắt đầu tưới.",
+  rule: "Báo khi độ nghiêng đổi ít nhất 0,3° trong 20 giây. Ngưỡng chọn từ 2 lần đo, thử trên 5 lần sau đó.",
   // m17_3: the test alert of the lab node
   alert: (deg: string, clock: string, replay: boolean) =>
     `Cảnh báo thử nghiệm${replay ? " (phát lại dữ liệu đo)" : ""}: đất trong máng dịch chuyển nhanh. ` +
@@ -90,10 +89,11 @@ export const LAB = {
   ai2: {
     title: "AI2 chạy song song, chỉ để đối chiếu",
     off: "Dịch vụ AI2 chưa bật hoặc không trả lời. Cảnh báo của nút không phụ thuộc dịch vụ này.",
+    notLevel: "Normal, Warning, Critical là tên lớp của mô hình, không phải mức cảnh báo. AI2 không bật cảnh báo.",
+    about: "Về mô hình này",
     note:
-      "Mô hình của Hoàng Khắc Anh Nhật, học từ dữ liệu mô phỏng với nhãn gán theo thời gian. Normal, Warning, Critical là " +
-      "tên lớp của mô hình, không phải mức cảnh báo; AI2 không bật cảnh báo và không gửi tin. Trong máng, AI2 đổi sang " +
-      "Warning khi có rung, kể cả rung do tưới nước.",
+      "Mô hình của Hoàng Khắc Anh Nhật, học từ dữ liệu mô phỏng với nhãn gán theo thời gian. AI2 không gửi tin. Trong " +
+      "máng, AI2 đổi sang Warning khi có rung, kể cả rung do tưới nước.",
     colors: { Normal: "#D9D9D9", Warning: "#80CDC1", Critical: "#01665E" },
     domain: (out: number, n: number) => `${out}/${n} lần đo nằm ngoài vùng dữ liệu AI2 đã học.`,
   },
@@ -102,6 +102,7 @@ export const LAB = {
 // m17_5: the two alerts, each on its own (not in lews_ui: Streamlit shows the sensor one only).
 export const AREA = {
   title: "Khu vực có thể sạt trong 7 ngày tới",
+  titleReplay: "Khu vực được báo, tuần phát lại",
   badge: "Minh họa, chưa kiểm chứng",
   choice: "Tuần",
   now: "7 ngày tới, mưa dự báo",
@@ -113,6 +114,8 @@ export const AREA = {
   none: (mm: string, h: number) =>
     `chưa huyện nào có mưa dự báo tới ${mm} mm trong ${h} giờ ở vùng nhạy cảm cao. Điều này không có nghĩa là an toàn.`,
   unknown: (n: number) => `${n} huyện thiếu dữ liệu mưa, chưa kết luận được.`,
+  short: { some: (n: number, all: number) => `${n} / ${all} huyện cũ được báo`, none: "Chưa huyện nào được báo", notSafe: "Điều này không có nghĩa là an toàn." },
+  top: (x: string, h: number, r: string) => `Mưa ${h} giờ lớn nhất dự báo ${x} mm, ngưỡng báo ${r} mm.`,
   columns: (h: number) => ["huyện cũ", "cảnh báo tuần", `mưa ${h} giờ lớn nhất (mm)`, "vượt ngưỡng từ (giờ VN)", "vùng nhạy cảm cao: có mưa lớn / cả huyện (km²)"],
   yes: "có thể sạt",
   no: "chưa báo",
@@ -142,7 +145,9 @@ export const SENSOR = {
     WATCH: "Mức cũ, tính khi còn ghép với bản đồ",
     SPATIAL_UNKNOWN: "Mức cũ, tính khi còn ghép với bản đồ",
   } as Record<string, string>,
-  alertsNote: "Trang này chỉ có cảnh báo từ cảm biến. Cảnh báo khu vực trong tuần nằm ở trang Tổng quan và không gửi tin.",
+  now: "Cảm biến lúc này",
+  alertsNote: "Chỉ gồm cảnh báo từ cảm biến. Cảnh báo khu vực trong tuần nằm ở trang Bản đồ và không gửi tin.",
+  grouped: "Các lần báo của cùng một nút cách nhau không quá 6 giờ được gộp thành một đợt.",
   labAlerts: "Cảnh báo của nút thật",
 } as const
 
@@ -161,7 +166,7 @@ export const SOURCE_TITLE = "Nguồn dữ liệu"
 export type SourceKey = keyof typeof SOURCE_LINES
 
 export const STATUS = {
-  LIVE: { color: "#2ECC71", label: "Đang cập nhật liên tục" },
+  LIVE: { color: "#2ECC71", label: "Đang cập nhật" },
   PAUSED: { color: "#F1C40F", label: "Tạm dừng, không có số đo mới" },
   DOWN: { color: "#E74C3C", label: "Hệ thống ngừng nhận số đo" },
 } as const

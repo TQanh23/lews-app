@@ -17,9 +17,10 @@ import {
 import type { LevelInfo, MapInfo, Node } from "@/api/client"
 import { useDistricts, useMapInfo } from "@/api/hooks"
 import { fmt } from "@/lib/format"
-import { AREA, SUSC, nodeName } from "@/lib/labels"
+import { AREA, CLASS_VI, SUSC, nodeName } from "@/lib/labels"
 import { vn } from "@/lib/time"
 import { useLevelName } from "./Names"
+import { Swatches } from "./Swatches"
 
 interface DistrictProps {
   name_vn: string
@@ -135,8 +136,8 @@ export function ProvinceMap({
       zoomSnap={0.25}
       maxZoom={15}
       scrollWheelZoom
-      className="w-full rounded-md border"
-      style={{ height }}
+      className="isolate w-full rounded-lg"
+      style={{ height: `min(${height}px, 100vw)` }}
     >
       <FitBounds fit={fit} fallback={info.bounds as LatLngBoundsExpression} />
       <LayersControl position="topright" collapsed={!legendOpen}>
@@ -183,6 +184,8 @@ export function ProvinceMap({
           <LayerGroup>
             {nodes
               .filter((n): n is Node & { site: NonNullable<Node["site"]> } => n.site != null)
+              // two nodes can be a few hundred metres apart: the worst level is drawn last, on top
+              .sort((a, b) => (levels[a.state?.level ?? ""]?.level ?? -1) - (levels[b.state?.level ?? ""]?.level ?? -1))
               .map((n) => {
                 const lev = n.state?.level
                 const fillColor = (lev && levels[lev]?.color) || "#FFFFFF"
@@ -212,5 +215,18 @@ export function ProvinceMap({
         </LayersControl.Overlay>
       </LayersControl>
     </MapContainer>
+  )
+}
+
+/** The classes of the terrain layer in one line. They are not warning levels. */
+export function ClassLegend({ alerted = false }: { alerted?: boolean }) {
+  const colors = Object.entries(useMapInfo().data?.class_colors ?? {})
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <span className="text-muted-foreground">Địa hình nhạy cảm:</span>
+      <Swatches items={colors.map(([k, v]) => [v.color, <span title={k}>{CLASS_VI[k] ?? k}</span>])} />
+      <span className="text-muted-foreground">Chấm tròn viền đen: nút cảm biến</span>
+      {alerted && <span className="text-muted-foreground">{AREA.legend}</span>}
+    </div>
   )
 }
