@@ -203,30 +203,30 @@ describe("step 7 pages", () => {
     setupApi((u) => urls.push(u))
     renderAt("/thong-bao")
 
-    const countP = await screen.findByText((_, el) => el?.tagName === "P" && el.textContent === "3 sự kiện")
+    const countP = await screen.findByText((_, el) => el?.tagName === "P" && el.textContent === "3 lần báo")
     expect(countP).toHaveTextContent("3")
-    expect(countP).toHaveTextContent("sự kiện")
+    expect(countP).toHaveTextContent("lần báo")
 
-    const rule = screen.getByText(/Một tin được tạo khi mức của một nút lên/)
-    expect(rule).toHaveTextContent("WARNING")
+    const rule = screen.getByText(/Hệ thống soạn một tin khi nút lên mức/)
+    expect(rule).toHaveTextContent("Cảnh báo")
     expect(screen.getByText("Đã hiện 2 / 3")).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "Tải thêm" }))
     expect(await screen.findByText("Tin trang 2")).toBeInTheDocument()
     expect(screen.getByText("Đã hiện 3 / 3")).toBeInTheDocument()
 
-    fireEvent.click(screen.getByText(/Trạng thái:/))
+    fireEvent.click(screen.getByText(/Gửi tin:/))
     fireEvent.click(screen.getByLabelText(ALERT_VI.SENT))
     await waitFor(() => expect(urls.some((u) => u.searchParams.get("status") === "SENT")).toBe(true))
   })
 
-  it("MapPage lists sorted districts and downscale caption", async () => {
+  it("MapPage lists sorted districts and says what the map is", async () => {
     setupApi()
     renderAt("/ban-do")
 
     const select = (await screen.findByLabelText("Phóng tới huyện")) as HTMLSelectElement
     expect(Array.from(select.options).map((o) => o.text)).toEqual(["Toàn tỉnh", "Lục Yên", "Mù Cang Chải"])
-    expect(screen.getByText(/giảm độ phân giải 4×/)).toBeInTheDocument()
+    expect(screen.getByText(/không phải mức cảnh báo và không phải xác suất/)).toBeInTheDocument()
   })
 
   // G4: the rain source of the map page follows the mode of /api/status, as on the other pages.
@@ -240,7 +240,7 @@ describe("step 7 pages", () => {
     renderAt("/ban-do")
 
     await screen.findByText("Đang cập nhật liên tục") // the status has arrived
-    expect(screen.getByText(keys.map((k) => SOURCE_LINES[k]).join(" "))).toBeInTheDocument()
+    for (const k of keys) expect(screen.getByText(SOURCE_LINES[k])).toBeInTheDocument()
     if (mode === "replay") expect(document.body).not.toHaveTextContent("mô hình thời tiết")
     else expect(document.body).toHaveTextContent("mô hình thời tiết")
   })
@@ -249,14 +249,12 @@ describe("step 7 pages", () => {
     setupApi()
     renderAt("/gioi-thieu")
 
-    const kappaCell = await screen.findByText("WSR κ")
-    const kappaRow = kappaCell.closest("tr")!
-    expect(kappaRow).toHaveTextContent("0.65")
+    await waitFor(() => expect(screen.getByText(ABOUT.paramRows.kappa).closest("tr")).toHaveTextContent("0.65"))
 
     const levels = within(screen.getByRole("table", { name: ABOUT.headings.levels })).getAllByRole("row").slice(1)
     expect(levels.map((r) => r.textContent)).toEqual([
-      "Không luật nào bậtNORMAL", "WSR bật (độ ẩm 60 cm và mưa 72 h)WARNING", "W3 bật (nghiêng)DANGER",
-      "Cảm biến không đủ tin cậyNODE_DEGRADED",
+      `${ABOUT.temp.Low}Bình thường`, `${ABOUT.temp.Medium}Cảnh báo`, `${ABOUT.temp.High}Nguy hiểm`,
+      `${ABOUT.temp.UNKNOWN}Chưa đủ tin cậy`,
     ])
 
     for (const bullet of ABOUT.limits) {

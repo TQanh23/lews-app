@@ -1,8 +1,9 @@
 import { Link } from "react-router"
 import { useLabAlerts, useLabSession, useLabSessions } from "@/api/lab"
-import { LAB } from "@/lib/labels"
+import { LAB, nodeName } from "@/lib/labels"
 import { labState, sourceText } from "@/lib/lab"
 import { vn } from "@/lib/time"
+import { Tag } from "./Names"
 
 /** m17_5: the real node in the table of the sensor alerts, with its own state and its own test alert (m17_3): its rule
  *  cannot tell a slide from the vibration of the watering, so it has no level NORMAL..DANGER. */
@@ -12,8 +13,8 @@ export function LabNodeRow() {
   const s = useLabSession(newest?.session_id).data
   const alerts = useLabAlerts().data ?? []
   const link = (
-    <Link to="/nut-that" className="underline">
-      {newest?.node_id ?? LAB.name}
+    <Link to="/nut-that" className="underline" title={newest?.node_id}>
+      {newest ? nodeName(newest.node_id) : LAB.name}
     </Link>
   )
   if (sessions.isError || !newest)
@@ -31,7 +32,7 @@ export function LabNodeRow() {
   return (
     <tr className="border-b">
       <td className="py-1.5 pr-3">
-        {link} <span className="text-xs text-muted-foreground">({LAB.real})</span>
+        {link} <Tag>{LAB.real}</Tag>
       </td>
       <td className="py-1.5 pr-3">
         <span className="inline-flex items-center gap-1.5">

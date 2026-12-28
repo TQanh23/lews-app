@@ -1,7 +1,8 @@
 import type { Alert } from "@/api/client"
-import { ALERT_VI } from "@/lib/labels"
+import { ALERT_VI, CHANNEL_VI } from "@/lib/labels"
 import { parseUtc, vn } from "@/lib/time"
 import { cn } from "@/lib/utils"
+import { LevelName, NodeName } from "./Names"
 
 const NEW_MS = 60_000
 
@@ -20,7 +21,6 @@ export function AlertTable({
 }) {
   const showNode = variant !== "node"
   const showPrev = variant !== "overview"
-  const showKind = variant === "all"
   const showText = variant !== "overview"
 
   return (
@@ -35,14 +35,12 @@ export function AlertTable({
         <thead>
           <tr className="border-b text-xs text-muted-foreground">
             <th className="py-2 pr-3 font-medium">mới</th>
-            <th className="py-2 pr-3 font-medium">thời điểm dữ liệu (giờ VN)</th>
+            <th className="py-2 pr-3 font-medium">thời điểm (giờ VN)</th>
             {showNode && <th className="py-2 pr-3 font-medium">nút</th>}
             <th className="py-2 pr-3 font-medium">mức</th>
             {showPrev && <th className="py-2 pr-3 font-medium">trước đó</th>}
-            {showKind && <th className="py-2 pr-3 font-medium">loại</th>}
-            <th className="py-2 pr-3 font-medium">trạng thái</th>
-            <th className={cn("py-2 font-medium", showText && "pr-3")}>kênh</th>
-            {showText && <th className="py-2 font-medium">nội dung</th>}
+            <th className={cn("py-2 font-medium", showText && "pr-3")}>gửi tin</th>
+            {showText && <th className="py-2 font-medium">nội dung tin</th>}
           </tr>
         </thead>
         <tbody>
@@ -56,13 +54,23 @@ export function AlertTable({
               >
                 <td className="py-1.5 pr-3">{fresh ? "🔔" : ""}</td>
                 <td className="py-1.5 pr-3">{vn(a.ts_utc)}</td>
-                {showNode && <td className="py-1.5 pr-3">{a.node_id ?? "–"}</td>}
-                <td className="py-1.5 pr-3">{a.level ?? "–"}</td>
-                {showPrev && <td className="py-1.5 pr-3">{a.prev_level ?? "–"}</td>}
-                {showKind && <td className="py-1.5 pr-3">{a.kind}</td>}
-                <td className="py-1.5 pr-3">{ALERT_VI[a.status] ?? a.status}</td>
-                <td className={cn("py-1.5", showText && "pr-3")}>{a.channel ?? "–"}</td>
-                {showText && <td className="py-1.5 whitespace-pre-wrap">{a.text ?? ""}</td>}
+                {showNode && <td className="py-1.5 pr-3"><NodeName id={a.node_id} /></td>}
+                <td className="py-1.5 pr-3"><LevelName code={a.level} dot /></td>
+                {showPrev && <td className="py-1.5 pr-3"><LevelName code={a.prev_level} /></td>}
+                <td className={cn("py-1.5", showText && "pr-3")} title={[a.kind, a.status, a.channel].filter(Boolean).join(" · ")}>
+                  {ALERT_VI[a.status] ?? a.status}
+                  {a.channel && CHANNEL_VI[a.channel] ? ` qua ${CHANNEL_VI[a.channel]}` : ""}
+                </td>
+                {showText && (
+                  <td className="py-1.5">
+                    {a.text && (
+                      <details>
+                        <summary className="cursor-pointer underline underline-offset-2">Xem tin</summary>
+                        <p className="mt-1 max-w-md whitespace-pre-wrap text-xs text-muted-foreground">{a.text}</p>
+                      </details>
+                    )}
+                  </td>
+                )}
               </tr>
             )
           })}
