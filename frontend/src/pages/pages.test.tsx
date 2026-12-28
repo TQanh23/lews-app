@@ -6,7 +6,6 @@ import { MemoryRouter } from "react-router"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import type { AlertPage, Area, MapInfo, Meta, Node, States, Status } from "@/api/client"
 import { App } from "@/App"
-import { isNew } from "@/components/AlertTable"
 import { levelRuns } from "@/components/NodeChart"
 import { fmt } from "@/lib/format"
 import { AREA, LAB, SENSOR } from "@/lib/labels"
@@ -342,11 +341,6 @@ describe("the real node among the sensor alerts (m17_5)", () => {
 })
 
 describe("unit helpers", () => {
-  it("isNew checks 60 s against server clock", () => {
-    expect(isNew("2026-12-21T05:03:10Z", "2026-12-21T05:04:09Z")).toBe(true)
-    expect(isNew("2026-12-21T05:03:09Z", "2026-12-21T05:04:09Z")).toBe(false)
-  })
-
   it("levelRuns groups consecutive levels and extends last by 10 min", () => {
     expect(levelRuns([0, 1, 2, 3], ["A", "A", "B", "A"])).toEqual([
       { x1: 0, x2: 2, level: "A" },

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 import { MemoryRouter } from "react-router"
@@ -204,17 +204,14 @@ describe("step 7 pages", () => {
     setupApi((u) => urls.push(u))
     renderAt("/thong-bao")
 
-    const countP = await screen.findByText((_, el) => el?.tagName === "P" && el.textContent === "3 lần báo")
-    expect(countP).toHaveTextContent("3")
-    expect(countP).toHaveTextContent("lần báo")
+    expect(await screen.findByText("3 lần báo")).toBeInTheDocument()
 
     const rule = screen.getByText(/Hệ thống soạn một tin khi nút lên mức/)
     expect(rule).toHaveTextContent("Cảnh báo")
-    expect(screen.getByText("Đã hiện 2 / 3")).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole("button", { name: "Tải thêm" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Tải thêm, đã hiện 2 / 3" }))
     expect(await screen.findByText("Tin trang 2")).toBeInTheDocument()
-    expect(screen.getByText("Đã hiện 3 / 3")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Tải thêm/ })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByText(/Gửi tin:/))
     fireEvent.click(screen.getByLabelText(ALERT_VI.SENT))
@@ -261,11 +258,11 @@ describe("step 7 pages", () => {
 
     await waitFor(() => expect(screen.getByText(ABOUT.paramRows.kappa).closest("tr")).toHaveTextContent("0.65"))
 
-    const levels = within(screen.getByRole("table", { name: ABOUT.headings.levels })).getAllByRole("row").slice(1)
-    expect(levels.map((r) => r.textContent)).toEqual([
-      `${ABOUT.temp.Low}Bình thường`, `${ABOUT.temp.Medium}Cảnh báo`, `${ABOUT.temp.High}Nguy hiểm`,
-      `${ABOUT.temp.UNKNOWN}Chưa đủ tin cậy`,
-    ])
+    const levels = screen.getByRole("heading", { name: ABOUT.headings.levels }).nextElementSibling
+    expect(levels).toHaveTextContent([
+      `Bình thường${ABOUT.temp.Low}`, `Cảnh báo${ABOUT.temp.Medium}`, `Nguy hiểm${ABOUT.temp.High}`,
+      `Chưa đủ tin cậy${ABOUT.temp.UNKNOWN}`,
+    ].join(""))
 
     for (const bullet of ABOUT.limits) {
       expect(screen.getByText(bullet)).toBeInTheDocument()
