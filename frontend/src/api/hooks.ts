@@ -58,7 +58,7 @@ export const useAlertFeed = (f: { nodes: string[]; statuses: string[]; includeBa
     queryKey: ["alerts", "feed", f],
     queryFn: ({ pageParam }) =>
       getAlerts({
-        limit: 50,
+        limit: 200, // the page groups them into bouts
         node_id: f.nodes.join(",") || undefined,
         status: f.statuses.join(",") || undefined,
         include_backfill: f.includeBackfill,

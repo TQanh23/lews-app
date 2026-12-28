@@ -2,16 +2,15 @@ import { useMemo } from "react"
 import { Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import type { LabSessionDetail } from "@/api/lab"
 import { fmt } from "@/lib/format"
-import { PROVENANCE_VI } from "@/lib/labels"
 import { parseUtc, vnClock } from "@/lib/time"
 
 const ms = (t: string) => parseUtc(t).getTime()
 const clock = (t: unknown) => (typeof t === "number" ? vnClock(new Date(t).toISOString()) : "")
 
 const PLOTS = [
-  { key: "tilt", title: "Độ nghiêng (°)", color: "#7F3B08", digits: 2, height: 180 },
-  { key: "moisture", title: "Độ ẩm tương đối (%)", color: "#2166AC", digits: 1, height: 140 },
-  { key: "rms", title: "Độ rung (g)", color: "#542788", digits: 4, height: 140 },
+  { key: "tilt", title: "Độ nghiêng (°)", color: "#7F3B08", digits: 2, height: 150 },
+  { key: "moisture", title: "Độ ẩm tương đối (%)", color: "#2166AC", digits: 1, height: 110 },
+  { key: "rms", title: "Độ rung (g)", color: "#542788", digits: 4, height: 110 },
 ] as const
 
 /** Three plots on one Vietnam-time axis; the tilt plot shades the runs of fast movement. */
@@ -21,22 +20,26 @@ export function LabChart({ s }: { s: LabSessionDetail }) {
     [s],
   )
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-5">
       {PLOTS.map((p, i) => (
         <div key={p.key}>
-          <div className="text-xs font-medium" title={s.provenance}>{`${p.title} · ${PROVENANCE_VI[s.provenance] ?? s.provenance}`}</div>
+          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 text-sm" title={s.provenance}>
+            <span className="font-medium">{p.title}</span>
+            <span className="text-xs text-muted-foreground">{p.key === "tilt" && s.episodes.length > 0 ? "vùng hồng: dịch chuyển nhanh" : p.key === "moisture" ? "không phải độ ẩm thể tích" : ""}</span>
+          </div>
           <ResponsiveContainer width="100%" height={p.height}>
-            <LineChart data={rows} syncId="lab" margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+            <LineChart data={rows} syncId="lab" margin={{ top: 4, right: 8, bottom: 6, left: 0 }}>
               <XAxis
                 dataKey="t"
                 type="number"
                 scale="time"
                 domain={["dataMin", "dataMax"]}
                 tickFormatter={clock}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12, fill: "#737373" }}
+                minTickGap={60}
                 hide={i < PLOTS.length - 1}
               />
-              <YAxis width={52} tick={{ fontSize: 11 }} domain={["auto", "auto"]} tickFormatter={(v: number) => fmt(v, p.digits === 4 ? 3 : 1)} />
+              <YAxis width={44} tickCount={p.key === "tilt" ? 5 : 3} axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "#737373" }} domain={["auto", "auto"]} tickFormatter={(v: number) => fmt(v, p.digits === 4 ? 3 : 1)} />
               <Tooltip labelFormatter={clock} formatter={(v) => (typeof v === "number" ? fmt(v, p.digits) : "–")} />
               {p.key === "tilt" &&
                 s.episodes.map((e) => (

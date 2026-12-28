@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import type { LabAi2, LabAlert, LabSession, LabSessionDetail } from "@/api/lab"
 import { App } from "@/App"
-import { API_DOWN, BANNERS, LAB } from "@/lib/labels"
+import { API_DOWN, BANNERS, LAB, SENSOR } from "@/lib/labels"
 
 vi.mock("@/components/ProvinceMap", () => ({ ClassLegend: () => null, ProvinceMap: () => <div data-testid="map" /> }))
 
@@ -65,10 +65,9 @@ describe("Nút thật", () => {
     const { container } = open("/nut-that")
     expect(await screen.findByText("Đang dịch chuyển nhanh")).toBeInTheDocument()
     expect(screen.getByText(LAB.radio)).toBeInTheDocument()
-    expect(screen.getByText("4 / 1")).toBeInTheDocument()
-    const row = within(screen.getByRole("table", { name: "Các đợt dịch chuyển nhanh" })).getAllByRole("row")[1]
-    expect(row).toHaveTextContent("09:00:00")
-    expect(row).toHaveTextContent("0,90")
+    expect(screen.getByText("Số đo nhận / mất: 4 / 1.")).toBeInTheDocument()
+    expect(screen.getByText("Dịch chuyển nhanh từ 09:00:00 đến 09:00:30, đổi nhiều nhất 0,90° trong 20 giây.")).toBeInTheDocument()
+    expect(screen.getByText(LAB.cannotTell)).toBeInTheDocument()
     expect(screen.getByText(LAB.rule)).toBeInTheDocument()
     expect(screen.getByText(LAB.moisture)).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/NORMAL|ADVISORY|WATCH|WARNING|DANGER/)
@@ -108,9 +107,10 @@ describe("AI2 chạy song song (m17_6)", () => {
   it("shows the class of the last packet, the counts and the limits, and raises nothing", async () => {
     server.use(http.get("*/lab-api/sessions/2/ai2", () => HttpResponse.json(AI2)), ...lab([RADIO], { 2: "STILL" }))
     const { container } = open("/nut-that")
-    const panel = await screen.findByRole("region", { name: LAB.ai2.title })
+    const panel = (await screen.findByRole("heading", { name: LAB.ai2.title })).closest("section")!
     await waitFor(() => expect(panel).toHaveTextContent("Lần đo cuối: lớp Warning (xác suất 0,70, lúc 09:00:30). 2/2 lần đo nằm ngoài vùng"))
     expect(within(panel).getByRole("list")).toHaveTextContent("Normal: 1 lần đoWarning: 1 lần đoCritical: 0 lần đo")
+    expect(within(panel).getByText(LAB.ai2.notLevel)).toBeInTheDocument()
     expect(panel).toHaveTextContent(LAB.ai2.note)
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(container.textContent).not.toMatch(/NORMAL|ADVISORY|WATCH|WARNING|DANGER/)
@@ -126,7 +126,7 @@ describe("AI2 chạy song song (m17_6)", () => {
 
 describe("Cảnh báo thử nghiệm (m17_3)", () => {
   const TEXT = "Cảnh báo thử nghiệm: đất trong máng dịch chuyển nhanh. Góc đổi 0,52° trong 20 giây, lúc 14:44:58."
-  const table = () => screen.getByRole("table", { name: "Cảnh báo" })
+  const table = () => screen.getByRole("table", { name: SENSOR.labAlerts })
 
   it("the red bar stays when the node is still again, and goes after the acknowledgement", async () => {
     const alerts = [ALERT]
