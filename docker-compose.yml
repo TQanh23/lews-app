@@ -1,19 +1,20 @@
 # LEWS prototype (lews-app, sys_split2): backend services + operator app. Experimental prototype on simulated data;
 # no operational claim. Ports are published on 127.0.0.1 only. Needs .env with POSTGRES_PASSWORD (see .env.example).
-# Run: docker compose up -d --build, then open http://127.0.0.1:8501 (operator app). Stop and delete the data:
-# docker compose down -v
+# Run: docker compose up -d --build, then open http://127.0.0.1:8088 (operator app). Stop: docker compose down (adding -v
+# also deletes the data volume). Off by default, each behind a profile: old-ui (`ops`), shadow (`ai_shadow`), lab, lab-bridge.
 # Backend (image lews-backend, backend/Dockerfile): `loader` migrates PostgreSQL and loads the m16_1 pack (m16_4);
 # `simulator` + `worker` run the live loop (m16_12): simulated node -> QC -> health -> WSR -> sensor level (m17_5) -> test notifications;
 # `rainfeed` fetches the hourly Open-Meteo rain of the node point (m16_16, weather-model data, no key); `ai` serves R7
 # of m14_7 (backend/Dockerfile.ai, http://127.0.0.1:8600/docs). m17_7: it is the main forecast of the simulated node
-# HYD_AI_2025, asked by `worker`, which falls back to WSR when `ai` does not answer. `ai_shadow` scores the other live
-# nodes through it (table ai_score, OUT_OF_DOMAIN, shadow only: nothing in the warning chain reads it).
-# Frontend (image lews-frontend, frontend/Dockerfile): `ops` = operator app (Tổng quan, Theo dõi nút, Thông báo,
-# Giới thiệu), reads the live tables only. The dev app (run control, Mô phỏng, m16_1 research pages) is in lews-system.
+# HYD_AI_2025, asked by `worker`, which falls back to WSR when `ai` does not answer. `ai_shadow` (profile shadow) scores the
+# other live nodes through it (table ai_score, OUT_OF_DOMAIN, shadow only: nothing in the warning chain reads it).
+# `ops` (profile old-ui, image lews-frontend, frontend/Dockerfile) = the old Streamlit operator app, http://127.0.0.1:8501,
+# reads the live tables only: docker compose --profile old-ui up -d --build. The dev app (run control,
+# Mô phỏng, m16_1 research pages) is in lews-system.
 # m17_1: `api` = read-only API of the React operator app (lews.api, image lews-backend, http://127.0.0.1:8000/docs):
 # GET only, read-only database session, no AI shadow scores. `web` = the React operator app (image lews-web,
 # frontend/Dockerfile.web: nginx serving the build, /api proxied to `api`), http://127.0.0.1:8088 (8080 was taken by
-# a local Apache on the dev machine). Streamlit `ops` (8501) runs beside it until step 11.
+# a local Apache on the dev machine). It is the default operator app; `ops` stays available until step 11.
 # m17_5: `area` writes the area alert of the week every 3 h (LSA class High x Open-Meteo forecast rain, illustrative) to
 # backend/results/m17_5; `api` serves the file. It shares nothing with the sensor levels and sends no message. Demo in the
 # dry season: docker compose run --rm area python -m lews.area replay --date 2024-09-07
@@ -47,7 +48,7 @@ services:
     volumes:
       - lews_pgdata:/var/lib/postgresql/data
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${LEWS_DB_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lews -d lews"]
       interval: 5s
@@ -67,6 +68,7 @@ services:
     restart: "no"
 
   ops:
+    profiles: ["old-ui"]
     build:
       context: .
       dockerfile: frontend/Dockerfile
@@ -188,6 +190,7 @@ services:
 
   ai_shadow:
     <<: *backend
+    profiles: ["shadow"]
     command: ["python", "-m", "lews.ai", "shadow"]
     environment:
       <<: *app-env
