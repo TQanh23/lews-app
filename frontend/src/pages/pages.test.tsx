@@ -316,21 +316,22 @@ describe("the real node among the sensor alerts (m17_5)", () => {
   const ALERT = {
     alert_id: 5, session_id: 2, node_id: "LAB_NHAT_01", mode: "LIVE", packet_seq: 7, change_deg: 0.5234, message_status: "OFF",
     ts_utc: "2026-12-23T02:00:20Z", raised_at: "2026-12-23T02:00:21Z", acked_at: null as string | null,
+    level: "WARNING", critical_packet_seq: null, critical_p: null, critical_ts_utc: null, critical_at: null, critical_message_status: null,
   }
   const lab = (state: string, alerts: (typeof ALERT)[] = []) =>
     server.use(
       http.get("*/lab-api/alerts", () => HttpResponse.json(alerts)),
       http.get("*/lab-api/sessions", () => HttpResponse.json([SESSION])),
-      http.get("*/lab-api/sessions/2", () => HttpResponse.json({ ...SESSION, state, n_lost: 1 })),
+      http.get("*/lab-api/sessions/2", () => HttpResponse.json({ ...SESSION, state, n_lost: 1, level: ["NORMAL", "WARNING"], forecast: { critical_available: false } })),
     )
   const row = () => screen.findByRole("link", { name: /^Nút thí nghiệm 01/ })
 
-  it("has its own state, not a level", async () => {
+  it("has its own level, not one of the simulated nodes", async () => {
     setupApi()
     lab("STILL")
     renderAt("/tong-quan")
     const r = await row()
-    await waitFor(() => expect(r).toHaveTextContent("Nút thí nghiệm 01 đo thậtĐứng yênĐo trực tiếp trong máng thí nghiệm, 23/12/2026 09:00"))
+    await waitFor(() => expect(r).toHaveTextContent("Nút thí nghiệm 01 đo thậtWarningCó thể sạt trong 2 phút tới · chưa đánh giá được mức Critical · đo trực tiếp trong máng thí nghiệm, 23/12/2026 09:00"))
     expect(r.textContent).not.toMatch(/NORMAL|WARNING|DANGER/)
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
@@ -340,7 +341,7 @@ describe("the real node among the sensor alerts (m17_5)", () => {
     lab("OFFLINE")
     renderAt("/tong-quan")
     const r = await row()
-    await waitFor(() => expect(r).toHaveTextContent("Mất kết nối"))
+    await waitFor(() => expect(r).toHaveTextContent("Mất kết nốiMức ở lần đo cuối là Warning, không phải mức hiện tại"))
   })
 
   it.each(["/tong-quan", "/thong-bao"])("%s shows its open alert, which can be acknowledged there", async (path) => {
@@ -352,8 +353,8 @@ describe("the real node among the sensor alerts (m17_5)", () => {
       return HttpResponse.json({ status: "ok" })
     }))
     renderAt(path)
-    expect(await screen.findByRole("alert")).toHaveTextContent("Cảnh báo thử nghiệm: đất trong máng")
-    if (path === "/tong-quan") expect(await row()).toHaveTextContent(LAB.short)
+    expect(await screen.findByRole("alert")).toHaveTextContent("WarningCảnh báo thử nghiệm: đất trong máng")
+    if (path === "/tong-quan") expect(await row()).toHaveTextContent(LAB.waiting("Warning"))
     else expect(screen.getByRole("table", { name: SENSOR.labAlerts })).toHaveTextContent("0,52")
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument())

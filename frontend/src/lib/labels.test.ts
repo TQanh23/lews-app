@@ -32,12 +32,25 @@ describe("G4 wording", () => {
 })
 
 // The Streamlit app (lews_ui) keeps its own wording: the two are no longer compared text by text.
+describe("levels of the real node (m17_8)", () => {
+  it("have other colours than the classes of AI2, and one meaning on every page", () => {
+    const mine = Object.values(LAB.levels)
+    const ai2: string[] = Object.values(LAB.ai2.colors)
+    expect(mine.filter((x) => ai2.includes(x.color))).toEqual([])
+    expect(ABOUT.labLevels.rows.map((r) => [r[0], r[1]])).toEqual(mine.reverse().map((x) => [x.name, x.meaning]))
+  })
+  it("promise nothing", () => {
+    expect(ABOUT.labLevels.notes[0]).toBe("Critical không có nghĩa là chắc chắn sạt; khối trượt nhỏ có thể không lên tới Critical.")
+    expect(ABOUT.labLevels.rows[2][2]).toContain("không có nghĩa là an toàn")
+  })
+})
+
 describe("codes of the data stay out of the texts", () => {
   const CODE = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|\b(?:NORMAL|WARNING|DANGER|WSR|W3|QC|cooldown|dry.run)\b|lsa2_8|\bm1\d_\d/
   const flat = (x: unknown): string[] =>
     typeof x === "string" ? [x] : x && typeof x === "object" ? Object.values(x).flatMap(flat) : []
   it("in banners, states, sources and the two alerts", () => {
-    const shown = [BANNERS, BANNER_MORE, SOURCE_LINES, STATUS, NODE_STATUS, ALERT_VI, HEALTH_VI, AREA, SENSOR, ALERTS_TEXT, ALERT_RULE("Nguy cơ cao", 6), ABOUT.limits, ABOUT.ai, FORECAST, LAB.triggers, Object.values(LAB.forecast.reasons)].flatMap(flat)
+    const shown = [BANNERS, BANNER_MORE, SOURCE_LINES, STATUS, NODE_STATUS, ALERT_VI, HEALTH_VI, AREA, SENSOR, ALERTS_TEXT, ALERT_RULE("Nguy cơ cao", 6), ABOUT.limits, ABOUT.ai, ABOUT.labLevels, FORECAST, LAB.triggers, Object.values(LAB.levels), LAB.noCritical, Object.values(LAB.forecast.reasons)].flatMap(flat)
     expect(shown.filter((t) => CODE.test(t))).toEqual([])
   })
   it.each([

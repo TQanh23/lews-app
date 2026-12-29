@@ -56,6 +56,22 @@ export const LAB = {
     OFFLINE: { color: "#E74C3C", label: "Mất kết nối" },
     REPLAYED: { color: "#95A5A6", label: "Đã phát xong" },
   },
+  // m17_8: the three levels of this node; their colours are not those of the AI2 classes below
+  levels: {
+    NORMAL: { color: "#2ECC71", ink: "#1C1917", name: "Normal", meaning: "Chưa thấy dấu hiệu" },
+    WARNING: { color: "#E67E22", ink: "#1C1917", name: "Warning", meaning: "Có thể sạt trong 2 phút tới" },
+    CRITICAL: { color: "#B91C1C", ink: "#FFFFFF", name: "Critical", meaning: "Đất đã dịch nhiều" },
+  },
+  levelBand: "Mức theo từng lần đo",
+  lastLevel: (name: string) => `Mức ở lần đo cuối là ${name}, không phải mức hiện tại`,
+  levelNow: "Mức lúc này",
+  waiting: (name: string) => `Cảnh báo ${name} chờ xác nhận`,
+  noCritical: {
+    rule: "Chỉ có luật nghiêng, chưa đánh giá được mức Critical",
+    file: "Không đánh giá được mức Critical: tệp mô hình của mức này bị lỗi, hoặc phiên đo trước khi có ba mức",
+    off: "dự báo bằng AI đang tắt trong cấu hình",
+    short: "chưa đánh giá được mức Critical",
+  },
   radio: "Nhận qua sóng LoRa",
   replay: "Phát lại dữ liệu đo ngày",
   // m17_7: the forecast of this node and what decides a packet it cannot score
@@ -63,13 +79,13 @@ export const LAB = {
     title: "Khả năng sạt trong 2 phút tới",
     now: (p: string, tau: string) => `Khả năng sạt trong 2 phút tới ở lần đo cuối: ${p} trên thang 0 đến 1, báo từ ${tau}.`,
     reasons: {
-      WARMUP: "Chưa đủ số đo đầu phiên cho AI, đang dùng luật nghiêng",
-      GAP: "Thiếu số đo cho AI, đang dùng luật nghiêng",
-      AI2_OFF: "AI2 không trả lời, đang dùng luật nghiêng",
-      AI2_FILE: "Tệp mô hình AI2 không đúng bản đã khóa, đang dùng luật nghiêng",
-      MODEL: "Tệp mô hình dự báo bị lỗi, đang dùng luật nghiêng",
+      WARMUP: "chưa đủ số đo đầu phiên cho AI",
+      GAP: "thiếu số đo cho AI",
+      AI2_OFF: "AI2 không trả lời",
+      AI2_FILE: "tệp mô hình AI2 không đúng bản đã khóa",
+      MODEL: "tệp mô hình dự báo bị lỗi",
     } as Record<string, string>,
-    before: "Phiên này đo trước khi có dự báo bằng AI, cảnh báo theo luật nghiêng.",
+    before: "phiên này đo trước khi có dự báo bằng AI",
     limit: "Mô hình thử nghiệm học từ 8 lần đo, chưa phân biệt chắc đất sắp sạt với rung do tưới.",
     ruleOnly: "chấm tím: luật nghiêng đã báo, AI chưa",
     ruleOnlyCount: (n: number) => `Luật nghiêng đã báo mà AI chưa báo: ${n} lần đo.`,
@@ -83,6 +99,9 @@ export const LAB = {
   alert: (deg: string, clock: string, replay: boolean) =>
     `Cảnh báo thử nghiệm${replay ? " (phát lại dữ liệu đo)" : ""}: đất trong máng dịch chuyển nhanh. ` +
     `Góc đổi ${deg}° trong 20 giây, lúc ${clock}.`,
+  alertCritical: (clock: string, replay: boolean) =>
+    `Cảnh báo thử nghiệm${replay ? " (phát lại dữ liệu đo)" : ""}: đất trong máng đã dịch nhiều, lúc ${clock}.`,
+  reached: (clock: string) => ` Lên Critical lúc ${clock}: đất đã dịch nhiều.`,
   lost: "Đã mất tín hiệu từ nút",
   ack: "Xác nhận",
   ackFailed: "Chưa xác nhận được, cảnh báo vẫn còn. Bấm lại để thử.",
@@ -101,15 +120,14 @@ export const LAB = {
   // m17_5: its row among the sensor alerts
   name: "Nút thật",
   real: "đo thật",
-  short: "Cảnh báo thử nghiệm",
   off: "Dịch vụ nút thí nghiệm chưa bật",
   offHelp: "Các trang khác không phụ thuộc dịch vụ này. Bật bằng Docker (không dùng Docker: xem README):",
   offCommand: "docker compose --profile lab up -d",
   // m17_6: AI2, since m17_7 an input of the forecast. Its own colours, so its classes are not read as levels or alerts.
   ai2: {
-    title: "AI2, một đầu vào của dự báo",
-    off: "Dịch vụ AI2 chưa bật hoặc không trả lời. Khi đó cảnh báo của nút dùng luật nghiêng.",
-    notLevel: "Normal, Warning, Critical là tên lớp của mô hình, không phải mức cảnh báo. Lớp này không tự bật cảnh báo, dự báo chỉ dùng xác suất đi kèm.",
+    title: "Lớp AI2 của Anh Nhật (tham khảo, không phải mức cảnh báo)",
+    off: "Dịch vụ AI2 chưa bật hoặc không trả lời. Khi đó nút dùng luật nghiêng và không có mức Critical.",
+    notLevel: "Normal, Warning, Critical ở đây là tên lớp của AI2, trùng tên nhưng khác ba mức cảnh báo của nút. Lớp này không tự bật cảnh báo, dự báo chỉ dùng xác suất đi kèm.",
     about: "Về mô hình này",
     note:
       "Mô hình của Hoàng Khắc Anh Nhật, học từ dữ liệu mô phỏng với nhãn gán theo thời gian. AI2 không gửi tin. Trong " +
@@ -294,6 +312,20 @@ export const ABOUT = {
     ],
     after:
       "AI2 và tăng cường không cải thiện so với mô hình 5 đặc trưng. Mới có 8 lần đo trong một máng, quá ít để kết luận.",
+  },
+  labLevels: {
+    title: "Ba mức của nút thật (thử nghiệm)",
+    head: ["mức", "nghĩa", "khi nào"],
+    rows: [
+      ["Critical", "Đất đã dịch nhiều", "Mô hình học trên dữ liệu mô phỏng của Hoàng Khắc Anh Nhật cho điểm từ 0,5"],
+      ["Warning", "Có thể sạt trong 2 phút tới", "Mô hình học từ 8 lần đo thật cho điểm từ 0,5; khi không tính được thì luật nghiêng: góc đổi từ 0,3° trong 20 giây"],
+      ["Normal", "Chưa thấy dấu hiệu", "Các trường hợp còn lại; không có nghĩa là an toàn"],
+    ],
+    notes: [
+      "Critical không có nghĩa là chắc chắn sạt; khối trượt nhỏ có thể không lên tới Critical.",
+      "Khi AI2 không trả lời thì chỉ có Normal và Warning. Ba mức này chỉ của nút thật, khác mức của nút mô phỏng và khác lớp của AI2.",
+      "Nút thật, bộ mô phỏng máng và AI2 do Hoàng Khắc Anh Nhật làm.",
+    ],
   },
   codeHeaders: ["trên màn hình", "mã trong dữ liệu"] as const,
   codes: [

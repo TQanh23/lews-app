@@ -2,7 +2,7 @@ import { Fragment, useState } from "react"
 import { useAlertFacets, useAlertFeed, useMeta } from "@/api/hooks"
 import { BoutList } from "@/components/BoutList"
 import { Card, More } from "@/components/Card"
-import { LabAlertBar, LabAlertTable } from "@/components/LabAlerts"
+import { LabAlertBar, LabAlertTable, LabLevelNow } from "@/components/LabAlerts"
 import { MultiSelect } from "@/components/MultiSelect"
 import { Tag, useLevelName } from "@/components/Names"
 import { ALERT_RULE, ALERT_VI, ALERTS_TEXT, LAB, SENSOR, nodeName } from "@/lib/labels"
@@ -90,6 +90,7 @@ export function AlertsPage() {
       </Card>
 
       <Card title={<>{LAB.tab} <Tag>{LAB.real}</Tag></>}>
+        <LabLevelNow />
         <LabAlertTable />
       </Card>
     </div>

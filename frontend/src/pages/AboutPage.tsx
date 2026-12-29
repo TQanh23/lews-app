@@ -22,7 +22,7 @@ function Arrow({ dir }: { dir: "→" | "↓" }) {
   )
 }
 
-function Table({ title, head, rows }: { title: string; head: readonly string[]; rows: readonly (readonly string[])[] }) {
+function Table({ title, head, rows, plain }: { title: string; head: readonly string[]; rows: readonly (readonly string[])[]; plain?: boolean }) {
   return (
     <div className="overflow-x-auto">
       <h3 className="font-medium">{title}</h3>
@@ -38,7 +38,7 @@ function Table({ title, head, rows }: { title: string; head: readonly string[]; 
           {rows.map((r) => (
             <tr key={r.join("|")} className="border-b">
               {r.map((c, i) => (
-                <td key={i} className="py-1.5 pr-3">{i === 0 ? c : <code className="text-xs">{c}</code>}</td>
+                <td key={i} className="py-1.5 pr-3">{i === 0 || plain ? c : <code className="text-xs">{c}</code>}</td>
               ))}
             </tr>
           ))}
@@ -144,6 +144,11 @@ export function AboutPage() {
         {ABOUT.ai.text.map((t) => <p key={t} className="text-sm">{t}</p>)}
         <Table title={ABOUT.ai.table} head={ABOUT.ai.head} rows={ABOUT.ai.rows} />
         <p className="text-sm text-muted-foreground">{ABOUT.ai.after}</p>
+      </Card>
+
+      <Card>
+        <Table title={ABOUT.labLevels.title} head={ABOUT.labLevels.head} rows={ABOUT.labLevels.rows} plain />
+        {ABOUT.labLevels.notes.map((t) => <p key={t} className="text-sm text-muted-foreground">{t}</p>)}
       </Card>
 
       <Card title={AREA.title}>

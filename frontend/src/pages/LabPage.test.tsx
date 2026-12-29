@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import type { LabAi2, LabAlert, LabSession, LabSessionDetail } from "@/api/lab"
 import { App } from "@/App"
-import { API_DOWN, BANNERS, LAB, SENSOR } from "@/lib/labels"
+import { ABOUT, API_DOWN, BANNERS, LAB, SENSOR } from "@/lib/labels"
 
 vi.mock("@/components/ProvinceMap", () => ({ ClassLegend: () => null, ProvinceMap: () => <div data-testid="map" /> }))
 
@@ -24,7 +24,8 @@ const detail = (s: LabSession, state: LabSessionDetail["state"]): LabSessionDeta
   episodes: [{ packet_seq: 3, start_utc: s.first_ts_utc, end_utc: s.last_ts_utc, max_change_deg: 0.9012 }],
   ts_utc: [s.first_ts_utc, s.last_ts_utc], moisture_pct: [63.9, 64.2], soil_adc: [1893, 1891],
   tilt_deg: [0, 0.9], tilt_change: [null, 0.9012], dynamic_rms_g: [0.004, 0.005], packet_seq: [2, 3],
-  forecast: { mode: "ai", tau: 0.5, p: [null, 0.204], source: ["RULE", "AI"], reason: ["WARMUP", null], rule_only: [3] },
+  forecast: { mode: "ai", tau: 0.5, p: [null, 0.204], p_critical: [null, 0.1], critical_available: true, source: ["RULE", "AI"], reason: ["WARMUP", null], rule_only: [3] },
+  level: ["NORMAL", "NORMAL"],
 })
 
 const server = setupServer()
@@ -36,6 +37,7 @@ const down = http.get("*/api/*", () => HttpResponse.error())
 const ALERT: LabAlert = {
   alert_id: 5, session_id: 2, node_id: "LAB_NHAT_01", mode: "LIVE", packet_seq: 7, change_deg: 0.5234, message_status: "OFF",
   ts_utc: "2026-12-24T07:44:58.300Z", raised_at: "2026-12-24T07:44:59.000Z", acked_at: null, trigger: "RULE", p: null,
+  level: "WARNING", critical_packet_seq: null, critical_p: null, critical_ts_utc: null, critical_at: null, critical_message_status: null, // as an alert of before m17_8
 }
 const AI2: LabAi2 = {
   status: "OK", ts_utc: [RADIO.first_ts_utc, RADIO.last_ts_utc], label: ["Normal", "Warning"],
@@ -114,22 +116,22 @@ describe("Dự báo bằng AI của nút thật (m17_7)", () => {
     open("/nut-that")
   }
   it.each(Object.entries(LAB.forecast.reasons))("says why the tilt rule decides: %s", async (reason, text) => {
-    withForecast({ p: [null, null], source: ["RULE", "RULE"], reason: ["WARMUP", reason], rule_only: [] })
-    expect(await screen.findByText(`${text}.`)).toBeInTheDocument()
+    withForecast({ p: [null, null], p_critical: [null, null], critical_available: false, source: ["RULE", "RULE"], reason: ["WARMUP", reason], rule_only: [] })
+    expect(await screen.findByText(`Chỉ có luật nghiêng, chưa đánh giá được mức Critical: ${text}.`)).toBeInTheDocument()
     expect(screen.queryByText(LAB.forecast.title)).not.toBeInTheDocument() // no empty plot
   })
   it("a session of before the forecast, and the forecast switched off", async () => {
-    withForecast({ p: [null, null], source: [null, null], reason: [null, null], rule_only: [] })
-    expect(await screen.findByText(LAB.forecast.before)).toBeInTheDocument()
+    withForecast({ p: [null, null], critical_available: false, source: [null, null], reason: [null, null], rule_only: [] })
+    expect(await screen.findByText(new RegExp(LAB.forecast.before))).toBeInTheDocument()
     cleanup()
-    withForecast({ mode: "rule", p: [null, null], source: [null, null], reason: [null, null], rule_only: [] })
+    withForecast({ mode: "rule", p: [null, null], critical_available: false, source: [null, null], reason: [null, null], rule_only: [] })
     expect(await screen.findByText(LAB.cannotTell)).toBeInTheDocument()
-    expect(screen.queryByText(LAB.forecast.before)).not.toBeInTheDocument()
+    expect(screen.getByText(`${LAB.noCritical.rule}: ${LAB.noCritical.off}.`)).toBeInTheDocument()
   })
   it("an alert says what raised it", async () => {
     withForecast({}, [{ ...ALERT, trigger: "AI", p: 0.93 }])
     expect(await screen.findByRole("alert")).toHaveTextContent("Cảnh báo thử nghiệm: AI đoán đất trong máng có thể sạt trong 2 phút tới, lúc 14:44:58.")
-    await waitFor(() => expect(screen.getByRole("table", { name: SENSOR.labAlerts })).toHaveTextContent("14:44:58AI0,52"))
+    await waitFor(() => expect(screen.getByRole("table", { name: SENSOR.labAlerts })).toHaveTextContent("14:44:58Warning–AI0,52"))
   })
 })
 
@@ -174,7 +176,7 @@ describe("Cảnh báo thử nghiệm (m17_3)", () => {
     expect(container.textContent).not.toMatch(/NORMAL|ADVISORY|WATCH|WARNING|DANGER/)
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument())
-    expect(table()).toHaveTextContent("24/12/2026 14:44:58luật nghiêng0,52trực tiếp24/12/2026 14:46:00tắt")
+    expect(table()).toHaveTextContent("24/12/2026 14:44:58Warning–luật nghiêng0,52trực tiếp24/12/2026 14:46:00tắt")
   })
 
   it("one line per alert, and a replay says so", async () => {
@@ -268,6 +270,102 @@ describe("Cảnh báo thử nghiệm (m17_3)", () => {
     expect(screen.getByRole("button", { name: LAB.soundOff })).toBeInTheDocument()
     expect(beep.stop).not.toHaveBeenCalled()
   }, 10_000)
+})
+
+describe("Ba mức (m17_8)", () => {
+  const show = (d: Partial<LabSessionDetail>, alerts: LabAlert[] = [], path = "/nut-that") => {
+    server.use(http.get("*/lab-api/sessions/2", () => HttpResponse.json({ ...detail(RADIO, "STILL"), ...d })), ...lab([RADIO], { 2: "STILL" }, alerts))
+    return open(path)
+  }
+  const up = { level: "CRITICAL", critical_packet_seq: 9, critical_p: 0.8, critical_ts_utc: "2026-12-24T07:45:18.300Z", critical_at: "2026-12-24T07:45:19.000Z", critical_message_status: "SENT" } as const
+
+  it.each([
+    ["NORMAL", "Normal", "Chưa thấy dấu hiệu"], ["WARNING", "Warning", "Có thể sạt trong 2 phút tới"], ["CRITICAL", "Critical", "Đất đã dịch nhiều"],
+  ] as const)("the newest packet at %s is the largest text, with its meaning and the state below", async (level, name, meaning) => {
+    show({ level: ["NORMAL", level] })
+    const big = await screen.findByRole("status")
+    expect(big).toHaveTextContent(name)
+    expect(big).toHaveClass("text-4xl")
+    expect(big.parentElement).toHaveTextContent(`${name}${meaning}Đứng yên`)
+    expect(screen.queryByText(/đánh giá được mức Critical/)).not.toBeInTheDocument()
+  })
+
+  it.each([[RADIO, "Mất kết nối"], [REPLAY, "Đã phát xong"]])("without new packets the old level is not the current one", async (s, state) => {
+    server.use(http.get("*/lab-api/sessions/:id", () => HttpResponse.json({ ...detail(s, "OFFLINE"), level: ["NORMAL", "CRITICAL"] })), ...lab([s], {}))
+    open("/nut-that")
+    expect(await screen.findByRole("status")).toHaveTextContent(new RegExp(`^${state}$`))
+    expect(screen.getByText("Mức ở lần đo cuối là Critical, không phải mức hiện tại")).toBeInTheDocument()
+  })
+
+  it("the band has one cell per packet at its time, with the counts in words", async () => {
+    show({ level: ["NORMAL", "CRITICAL"] })
+    const cells = (await screen.findByRole("img", { name: LAB.levelBand })).children
+    expect([...cells].map((c) => c.getAttribute("title"))).toEqual(["09:00:00 · Normal", "09:00:30 · Critical"])
+    expect((cells[1] as HTMLElement).style.left).toMatch(/^66\.6/) // 10 s of 30 s, up to the packet
+    for (const t of ["Normal: 1 lần đo", "Warning: 0 lần đo", "Critical: 1 lần đo"]) expect(screen.getByText(t)).toBeInTheDocument()
+  })
+
+  it("says that Critical cannot be judged when only its file is broken", async () => {
+    show({ level: ["NORMAL", "WARNING"], forecast: { ...detail(RADIO, "STILL").forecast, p: [null, 0.7], p_critical: [null, null], critical_available: false } })
+    expect(await screen.findByText(`${LAB.noCritical.file}.`)).toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent("Warning")
+  })
+
+  it("an alert that reached Critical says when, in the bar and in the table", async () => {
+    show({}, [{ ...ALERT, ...up, trigger: "AI", p: 0.7, message_status: "SENT" }])
+    const bar = await screen.findByRole("alert")
+    expect(bar).toHaveTextContent("CriticalCảnh báo thử nghiệm: AI đoán đất trong máng có thể sạt trong 2 phút tới, lúc 14:44:58. Lên Critical lúc 14:45:18: đất đã dịch nhiều.")
+    expect(bar.firstElementChild).toHaveStyle({ background: LAB.levels.CRITICAL.color })
+    expect(screen.getByRole("table", { name: SENSOR.labAlerts })).toHaveTextContent("14:44:58Critical24/12/2026 14:45:18AI0,52trực tiếp–đã gửi, Critical: đã gửi")
+  })
+
+  it("an alert raised at Critical does not claim that the forecast raised it", async () => {
+    show({}, [{ ...ALERT, ...up, critical_packet_seq: ALERT.packet_seq, trigger: "AI", p: 0.2 }])
+    expect(await screen.findByRole("alert")).toHaveTextContent("CriticalCảnh báo thử nghiệm: đất trong máng đã dịch nhiều, lúc 14:44:58.Xác nhận")
+    expect(screen.getByRole("table", { name: SENSOR.labAlerts })).toHaveTextContent(/trực tiếp–đã gửi$/)
+  })
+
+  it("an alert of before m17_8 is a Warning", async () => {
+    show({}, [ALERT])
+    const bar = await screen.findByRole("alert")
+    expect(bar).toHaveTextContent(/^Warning/)
+    expect(bar.firstElementChild).toHaveStyle({ background: LAB.levels.WARNING.color })
+  })
+
+  it("sounds again when Critical comes after the Warning was acknowledged", async () => {
+    const beep = { start: vi.fn(), stop: vi.fn(), connect: vi.fn(), loop: false }
+    vi.stubGlobal("AudioContext", class {
+      sampleRate = 100
+      close = vi.fn()
+      createBuffer = () => ({ getChannelData: () => new Float32Array(100) })
+      createBufferSource = () => beep
+    })
+    const alerts = [ALERT]
+    server.use(http.post("*/lab-api/alerts/5/ack", () => {
+      alerts[0] = { ...ALERT, acked_at: "2026-12-24T07:46:00.000Z" }
+      return HttpResponse.json({ status: "ok" })
+    }))
+    show({}, alerts)
+    await screen.findByRole("alert")
+    fireEvent.click(screen.getByRole("button", { name: LAB.soundOn }))
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
+    await waitFor(() => expect(beep.stop).toHaveBeenCalledOnce())
+    alerts.unshift({ ...ALERT, ...up, alert_id: 6, packet_seq: 9 })
+    expect(await screen.findByRole("alert", undefined, { timeout: 4000 })).toHaveTextContent(/^Critical/)
+    expect(beep.start).toHaveBeenCalledTimes(2)
+  }, 10_000)
+
+  it("Thông báo shows the level of now beside the alerts", async () => {
+    show({ level: ["NORMAL", "WARNING"] }, [], "/thong-bao")
+    expect((await screen.findByText("Warning")).parentElement).toHaveTextContent("Mức lúc này: Warning. Có thể sạt trong 2 phút tới.")
+  })
+
+  it("Giới thiệu explains the three levels and their limits", async () => {
+    show({}, [], "/gioi-thieu")
+    const t = await screen.findByRole("table", { name: ABOUT.labLevels.title })
+    expect(within(t).getAllByRole("row")).toHaveLength(4)
+    for (const n of ABOUT.labLevels.notes) expect(screen.getByText(n)).toBeInTheDocument()
+  })
 })
 
 describe("banner", () => {
