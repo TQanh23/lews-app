@@ -140,6 +140,12 @@ export function AboutPage() {
         </More>
       </Card>
 
+      <Card title={ABOUT.ai.title}>
+        {ABOUT.ai.text.map((t) => <p key={t} className="text-sm">{t}</p>)}
+        <Table title={ABOUT.ai.table} head={ABOUT.ai.head} rows={ABOUT.ai.rows} />
+        <p className="text-sm text-muted-foreground">{ABOUT.ai.after}</p>
+      </Card>
+
       <Card title={AREA.title}>
         <p className="text-sm">{AREA.rule(String(meta?.wsr.r_mm ?? "–"), 72)}</p>
         <p className="text-sm text-muted-foreground">{AREA.limits}</p>

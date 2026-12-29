@@ -13,9 +13,10 @@ import {
 } from "recharts"
 import type { LevelInfo, States } from "@/api/client"
 import { fmt } from "@/lib/format"
-import { PROVENANCE_VI } from "@/lib/labels"
+import { FORECAST, PROVENANCE_VI } from "@/lib/labels"
 import { parseUtc, vnShort } from "@/lib/time"
 import { More } from "./Card"
+import { Swatches } from "./Swatches"
 
 export function levelRuns(ts: number[], level: string[]): { x1: number; x2: number; level: string }[] {
   const n = Math.min(ts.length, level.length)
@@ -55,8 +56,8 @@ function Plot({ title, code, note, children }: { title: string; code?: string; n
   )
 }
 
-export function NodeChart({ s, levels }: { s: States; levels: Record<string, LevelInfo> }) {
-  const { rows, runs, lastT, days } = useMemo(() => {
+export function NodeChart({ s, levels, tau }: { s: States; levels: Record<string, LevelInfo>; tau?: number }) {
+  const { rows, runs, bands, lastT, days } = useMemo(() => {
     const r = s.ts_utc.map((ts, i) => ({
       t: parseUtc(ts).getTime(),
       v60: s.value_60[i],
@@ -64,25 +65,36 @@ export function NodeChart({ s, levels }: { s: States; levels: Record<string, Lev
       rain: s.rain_10min[i],
       r72: s.rain_72h[i],
       tilt: s.value_tilt[i],
+      score: s.ai_p[i] != null && tau ? s.ai_p[i]! / tau : null,
     }))
     const days: number[] = []
     if (r.length)
       for (let t = Math.ceil((r[0].t + VN) / DAY) * DAY - VN; t <= r[r.length - 1].t; t += DAY) days.push(t) // midnights in Vietnam
+    // m17_7: when the AI and the rule are on, one row each; empty for a node that never uses the AI
+    const t = r.map((x) => x.t)
+    const row = (code: string[], y: number) => levelRuns(t, code).filter((b) => b.level).map((b) => ({ ...b, y }))
+    const usesAi = s.forecast_source.some((f) => f !== "WSR")
     return {
       days,
       rows: r,
+      bands: usesAi
+        ? [
+            ...row(s.forecast_source.map((f, i) => (f !== "AI" ? "off" : s.ai_alarm[i] ? "ai" : "")), 1),
+            ...row(s.wsr_alarm.map((on) => (on ? "rule" : "")), 0),
+          ]
+        : null,
       runs: levelRuns(
         r.map((x) => x.t),
         s.level,
       ),
       lastT: r.length ? r[r.length - 1].t : undefined,
     }
-  }, [s])
+  }, [s, tau])
 
   const prov = s.rain_provenance ?? "–"
   const rain = PROVENANCE_VI[prov] ?? prov
   const last = lastT != null && <ReferenceLine x={lastT} stroke="#999" strokeDasharray="2 2" />
-  const line = (key: "r72" | "tilt", name: string, color: string, extra?: ReactNode) => (
+  const line = (key: "r72" | "tilt" | "score", name: string, color: string, extra?: ReactNode) => (
     <ResponsiveContainer width="100%" height={110}>
       <LineChart data={rows} syncId="node" margin={MARGIN}>
         <XAxis {...xAxisProps} hide />
@@ -109,6 +121,27 @@ export function NodeChart({ s, levels }: { s: States; levels: Record<string, Lev
           </LineChart>
         </ResponsiveContainer>
       </Plot>
+
+      {bands && (
+        <>
+          <Plot title={FORECAST.score} note={FORECAST.scoreNote}>
+            {line("score", FORECAST.score, FORECAST.colors.ai, <ReferenceLine y={1} stroke="#B2182B" strokeDasharray="4 4" ifOverflow="extendDomain" />)}
+          </Plot>
+          <Plot title={FORECAST.band}>
+            <Swatches items={(["ai", "rule", "off"] as const).map((k) => [FORECAST.colors[k], FORECAST.legend[k]])} />
+            <ResponsiveContainer width="100%" height={56}>
+              <LineChart data={rows} syncId="node" margin={MARGIN}>
+                <XAxis {...xAxisProps} hide />
+                <YAxis width={36} domain={[0, 2]} ticks={[0.5, 1.5]} interval={0} tickFormatter={(v: number) => (v > 1 ? "AI" : "Luật")} tick={TICK} axisLine={false} tickLine={false} />
+                <Line dataKey={() => 1} stroke="none" dot={false} activeDot={false} isAnimationActive={false} tooltipType="none" />
+                {bands.map((b) => (
+                  <ReferenceArea key={`${b.y}-${b.x1}`} x1={b.x1} x2={b.x2} y1={b.y + 0.1} y2={b.y + 0.9} ifOverflow="hidden" fill={FORECAST.colors[b.level as keyof typeof FORECAST.colors]} fillOpacity={1} stroke="none" />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          </Plot>
+        </>
+      )}
 
       <Plot title="Độ ẩm đất ở 60 cm (%)" code="SIMULATED_SENSOR" note={rows.some((r) => r.wsr60 != null) ? "chấm tím: luật ẩm và mưa đang báo" : undefined}>
         <ResponsiveContainer width="100%" height={150}>

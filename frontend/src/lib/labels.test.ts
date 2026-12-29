@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { ABOUT, ALERT_RULE, ALERT_VI, ALERTS_TEXT, AREA, BANNER_MORE, BANNERS, HEALTH_VI, LAB, NODE_STATUS, SENSOR, SOURCE_LINES, STATUS, expandKeys, nodeName } from "./labels"
+import { ABOUT, ALERT_RULE, ALERT_VI, ALERTS_TEXT, AREA, BANNER_MORE, BANNERS, FORECAST, HEALTH_VI, LAB, NODE_STATUS, SENSOR, SOURCE_LINES, STATUS, expandKeys, nodeName } from "./labels"
 
 const SRC = resolve(__dirname, "..")
 const files = (d: string): string[] =>
@@ -37,12 +37,12 @@ describe("codes of the data stay out of the texts", () => {
   const flat = (x: unknown): string[] =>
     typeof x === "string" ? [x] : x && typeof x === "object" ? Object.values(x).flatMap(flat) : []
   it("in banners, states, sources and the two alerts", () => {
-    const shown = [BANNERS, BANNER_MORE, SOURCE_LINES, STATUS, NODE_STATUS, ALERT_VI, HEALTH_VI, AREA, SENSOR, ALERTS_TEXT, ALERT_RULE("Nguy cơ cao", 6), ABOUT.limits].flatMap(flat)
+    const shown = [BANNERS, BANNER_MORE, SOURCE_LINES, STATUS, NODE_STATUS, ALERT_VI, HEALTH_VI, AREA, SENSOR, ALERTS_TEXT, ALERT_RULE("Nguy cơ cao", 6), ABOUT.limits, ABOUT.ai, FORECAST, LAB.triggers, Object.values(LAB.forecast.reasons)].flatMap(flat)
     expect(shown.filter((t) => CODE.test(t))).toEqual([])
   })
   it.each([
     ["SIM13C_9956", "Nút 9956"], ["LAB_NHAT_01", "Nút thí nghiệm 01"], ["YB_NOW_I6", "Nút giờ hiện tại"],
-    ["YB_NOW_IMERG", "Nút giờ hiện tại (mưa vệ tinh)"], ["YB_REPLAY2017", "Nút phát lại mưa 2017"], ["N1", "N1"], [null, "–"],
+    ["YB_NOW_IMERG", "Nút giờ hiện tại (mưa vệ tinh)"], ["YB_REPLAY2017", "Nút phát lại mưa 2017"], ["HYD_AI_2025", "Nút dự báo bằng AI"], ["N1", "N1"], [null, "–"],
   ])("nodeName(%s) = %s", (id, name) => expect(nodeName(id)).toBe(name))
 })
 

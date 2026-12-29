@@ -17,6 +17,8 @@ export function LabPage() {
   const id = chosen ?? sessions.data?.[0]?.session_id
   const { data: s, isError } = useLabSession(id)
   const state = s && labState(s)
+  const f = s?.forecast
+  const last = (f?.source.length ?? 0) - 1
 
   return (
     <div className="flex flex-col gap-5">
@@ -48,7 +50,12 @@ export function LabPage() {
                 <p className="text-sm text-muted-foreground">{`Lần đo cuối lúc ${vnClock(s.last_ts_utc)}`}</p>
               </div>
             </div>
-            <p className="text-sm text-muted-foreground">{LAB.cannotTell}</p>
+            {f?.mode === "ai" && (
+              <p className="text-sm">
+                {f.p[last] != null ? LAB.forecast.now(fmt(f.p[last], 2), fmt(f.tau, 2)) : f.source[last] ? `${LAB.forecast.reasons[f.reason[last] ?? ""] ?? LAB.forecast.reasons.GAP}.` : LAB.forecast.before}
+              </p>
+            )}
+            <p className="text-sm text-muted-foreground">{f?.mode === "ai" ? LAB.forecast.limit : LAB.cannotTell}</p>
             {s.moisture_mismatch && <p className="text-sm text-amber-900">{LAB.mismatch}</p>}
             <More title="Chi tiết và phiên đo khác">
               <label className="flex w-fit items-center gap-2">
@@ -66,6 +73,7 @@ export function LabPage() {
               {s.episodes.map((e) => (
                 <p key={e.start_utc}>{`Dịch chuyển nhanh từ ${vnClock(e.start_utc)} đến ${vnClock(e.end_utc)}, đổi nhiều nhất ${fmt(e.max_change_deg, 2)}° trong 20 giây.`}</p>
               ))}
+              {f?.mode === "ai" && <p>{LAB.forecast.ruleOnlyCount(f.rule_only.length)}</p>}
               <p>{LAB.rule}</p>
               <p>{LAB.moisture}</p>
               <LabAlertTable />

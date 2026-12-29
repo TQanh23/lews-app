@@ -4,19 +4,19 @@ export type Mode = "replay" | "now" | "mixed"
 
 const END = "Đây không phải cảnh báo chính thức."
 export const BANNERS: Record<Mode, string> = {
-  replay: `Hệ thống thử nghiệm, chạy trên nút cảm biến mô phỏng và mưa năm 2017 phát lại. ${END}`,
+  replay: `Hệ thống thử nghiệm, chạy trên nút cảm biến mô phỏng và mưa các năm trước phát lại. ${END}`,
   now: `Hệ thống thử nghiệm, chạy trên nút cảm biến mô phỏng và mưa mới nhất lấy được. ${END}`,
-  mixed: `Hệ thống thử nghiệm trên nút cảm biến mô phỏng: một nút chạy theo giờ hiện tại, các nút khác phát lại mưa năm 2017. ${END}`,
+  mixed: `Hệ thống thử nghiệm trên nút cảm biến mô phỏng: một nút chạy theo giờ hiện tại, các nút khác phát lại mưa các năm trước. ${END}`,
 }
 export const BANNER_MORE: Record<Mode, string> = {
   replay:
-    "Chưa kiểm chứng ngoài thực địa. Mưa là số liệu vệ tinh GPM năm 2017, phát theo đồng hồ tua nhanh. Mức và tin nhắn " +
+    "Chưa kiểm chứng ngoài thực địa. Mưa là số liệu vệ tinh các năm trước, phát theo đồng hồ tua nhanh. Mức và tin nhắn " +
     "chỉ để thử cách báo cho người vận hành.",
   now:
     "Chưa kiểm chứng ngoài thực địa. Mưa lấy từ mô hình thời tiết Open-Meteo hoặc vệ tinh IMERG. Ngưỡng được đặt trên " +
     "mưa các năm trước nên mức chỉ để minh họa. Tin nhắn chỉ để thử cách báo cho người vận hành.",
   mixed:
-    "Chưa kiểm chứng ngoài thực địa. Các nút phát lại dùng mưa vệ tinh GPM năm 2017 theo đồng hồ tua nhanh. Mức chỉ để " +
+    "Chưa kiểm chứng ngoài thực địa. Các nút phát lại dùng mưa vệ tinh các năm trước theo đồng hồ tua nhanh. Mức chỉ để " +
     "minh họa. Tin nhắn chỉ để thử cách báo cho người vận hành.",
 }
 export const MORE = "Chi tiết"
@@ -37,6 +37,7 @@ export const CHANNEL_VI: Record<string, string> = { sms: "SMS", zalo: "Zalo" }
 export function nodeName(id: string | null | undefined): string {
   if (!id) return "–"
   if (/^LAB_/.test(id)) return `Nút thí nghiệm ${/(\d+)$/.exec(id)?.[1] ?? ""}`.trim()
+  if (/^HYD_AI/.test(id)) return "Nút dự báo bằng AI"
   if (/^YB_REPLAY/.test(id)) return "Nút phát lại mưa 2017"
   if (/^YB_NOW/.test(id)) return `Nút giờ hiện tại${/IMERG|GSMAP/.test(id) ? " (mưa vệ tinh)" : ""}`
   const n = /^SIM\w*_(\d+)$/.exec(id)?.[1]
@@ -57,8 +58,27 @@ export const LAB = {
   },
   radio: "Nhận qua sóng LoRa",
   replay: "Phát lại dữ liệu đo ngày",
+  // m17_7: the forecast of this node and what decides a packet it cannot score
+  forecast: {
+    title: "Khả năng sạt trong 2 phút tới",
+    now: (p: string, tau: string) => `Khả năng sạt trong 2 phút tới ở lần đo cuối: ${p} trên thang 0 đến 1, báo từ ${tau}.`,
+    reasons: {
+      WARMUP: "Chưa đủ số đo đầu phiên cho AI, đang dùng luật nghiêng",
+      GAP: "Thiếu số đo cho AI, đang dùng luật nghiêng",
+      AI2_OFF: "AI2 không trả lời, đang dùng luật nghiêng",
+      AI2_FILE: "Tệp mô hình AI2 không đúng bản đã khóa, đang dùng luật nghiêng",
+      MODEL: "Tệp mô hình dự báo bị lỗi, đang dùng luật nghiêng",
+    } as Record<string, string>,
+    before: "Phiên này đo trước khi có dự báo bằng AI, cảnh báo theo luật nghiêng.",
+    limit: "Mô hình thử nghiệm học từ 8 lần đo, chưa phân biệt chắc đất sắp sạt với rung do tưới.",
+    ruleOnly: "chấm tím: luật nghiêng đã báo, AI chưa",
+    ruleOnlyCount: (n: number) => `Luật nghiêng đã báo mà AI chưa báo: ${n} lần đo.`,
+  },
+  triggers: { AI: "AI", RULE: "luật nghiêng" },
+  alertAi: (clock: string, replay: boolean) =>
+    `Cảnh báo thử nghiệm${replay ? " (phát lại dữ liệu đo)" : ""}: AI đoán đất trong máng có thể sạt trong 2 phút tới, lúc ${clock}.`,
   cannotTell: "Luật nghiêng chưa phân biệt được đất trượt với rung do bắt đầu tưới.",
-  rule: "Báo khi độ nghiêng đổi ít nhất 0,3° trong 20 giây. Ngưỡng chọn từ 2 lần đo, thử trên 5 lần sau đó.",
+  rule: "Luật nghiêng: báo khi độ nghiêng đổi ít nhất 0,3° trong 20 giây. Ngưỡng chọn từ 2 lần đo, thử trên 5 lần sau đó.",
   // m17_3: the test alert of the lab node
   alert: (deg: string, clock: string, replay: boolean) =>
     `Cảnh báo thử nghiệm${replay ? " (phát lại dữ liệu đo)" : ""}: đất trong máng dịch chuyển nhanh. ` +
@@ -85,11 +105,11 @@ export const LAB = {
   off: "Dịch vụ nút thí nghiệm chưa bật",
   offHelp: "Các trang khác không phụ thuộc dịch vụ này. Bật bằng Docker (không dùng Docker: xem README):",
   offCommand: "docker compose --profile lab up -d",
-  // m17_6: AI2 in shadow. Its own colours, so its classes are not read as levels or alerts.
+  // m17_6: AI2, since m17_7 an input of the forecast. Its own colours, so its classes are not read as levels or alerts.
   ai2: {
-    title: "AI2 chạy song song, chỉ để đối chiếu",
-    off: "Dịch vụ AI2 chưa bật hoặc không trả lời. Cảnh báo của nút không phụ thuộc dịch vụ này.",
-    notLevel: "Normal, Warning, Critical là tên lớp của mô hình, không phải mức cảnh báo. AI2 không bật cảnh báo.",
+    title: "AI2, một đầu vào của dự báo",
+    off: "Dịch vụ AI2 chưa bật hoặc không trả lời. Khi đó cảnh báo của nút dùng luật nghiêng.",
+    notLevel: "Normal, Warning, Critical là tên lớp của mô hình, không phải mức cảnh báo. Lớp này không tự bật cảnh báo, dự báo chỉ dùng xác suất đi kèm.",
     about: "Về mô hình này",
     note:
       "Mô hình của Hoàng Khắc Anh Nhật, học từ dữ liệu mô phỏng với nhãn gán theo thời gian. AI2 không gửi tin. Trong " +
@@ -135,6 +155,7 @@ export const SENSOR = {
     WARNING: "Đất gần mức ẩm nhất 30 ngày và mưa 72 giờ lớn",
     DANGER: "Nút nghiêng bất thường",
     NODE_DEGRADED: "Cảm biến không đủ tin cậy, chưa kết luận được",
+    AI: "Điểm nguy cơ do AI tính vượt ngưỡng",
     ADVISORY: "Mức cũ, tính khi còn ghép với bản đồ",
     WATCH: "Mức cũ, tính khi còn ghép với bản đồ",
     SPATIAL_UNKNOWN: "Mức cũ, tính khi còn ghép với bản đồ",
@@ -148,10 +169,27 @@ export const SENSOR = {
   labAlerts: "Cảnh báo của nút thí nghiệm",
 } as const
 
+/** m17_7: why the node has its level; WARNING comes from the AI or from the rule. */
+export const whyLevel = (s: { level: string; forecast_source: string }): string =>
+  SENSOR.why[s.level === "WARNING" && s.forecast_source === "AI" ? "AI" : s.level] ?? ""
+export const FORECAST = {
+  source: {
+    AI: "Dự báo bằng AI",
+    WSR_FALLBACK: "AI không trả lời, đang dùng luật ẩm và mưa",
+    WSR: "Nút này khác dữ liệu AI đã học, nên dùng luật ẩm và mưa",
+  },
+  score: "Điểm nguy cơ so với ngưỡng (lần)",
+  scoreNote: "vạch đỏ: ngưỡng báo; điểm này không phải xác suất sạt lở",
+  now: (x: string) => `điểm nguy cơ bằng ${x} lần ngưỡng`,
+  band: "AI và luật ẩm và mưa báo lúc nào",
+  legend: { ai: "AI báo", rule: "Luật ẩm và mưa báo", off: "AI không trả lời, dùng luật" },
+  colors: { ai: "#1B9E77", rule: "#542788", off: "#D4D4D4" },
+} as const
+
 export const SOURCE_LINES = {
   node: "Số đo của nút do chương trình mô phỏng tạo ra, gửi qua trạm thu giả lập.",
-  rain: "Mưa là số liệu vệ tinh GPM năm 2017 tại Yên Bái, chia nhỏ theo từng 10 phút.",
-  clock: "Ngày giờ trên trang là của chuỗi năm 2017, chạy tua nhanh, không phải giờ hiện tại.",
+  rain: "Mưa là số liệu vệ tinh tại Yên Bái năm 2017, riêng nút dự báo bằng AI là năm 2025, chia nhỏ theo từng 10 phút.",
+  clock: "Ngày giờ trên trang là của năm được phát lại, chạy tua nhanh, không phải giờ hiện tại.",
   site: "Vị trí nút trên bản đồ chỉ để minh họa, không phải nơi lắp đặt.",
   rain_now:
     "Mưa của nút chạy theo giờ hiện tại lấy từ mô hình thời tiết Open-Meteo (không phải số đo) hoặc vệ tinh IMERG (chậm " +
@@ -207,21 +245,21 @@ export const ABOUT = {
   },
   what:
     "Mỗi nút đo độ ẩm đất ở ba độ sâu 20, 40, 60 cm và độ nghiêng, gửi số đo mỗi 10 phút về trạm thu. Máy chủ kiểm tra " +
-    "chất lượng số đo rồi xét hai luật để ra mức cho từng nút. Từ mức Nguy cơ cao trở lên, hệ thống soạn tin thử nghiệm " +
+    "chất lượng số đo rồi xét hai luật để ra mức cho từng nút. Riêng một nút dùng AI thay luật ẩm và mưa. Từ mức Nguy cơ cao trở lên, hệ thống soạn tin thử nghiệm " +
     "cho người vận hành.",
   diagram: {
     node: "Nút cảm biến\nmô phỏng",
     gateway: "Trạm thu\nLoRa",
     qc: "Kiểm tra\nchất lượng số đo",
-    rain: "Mưa mỗi 10 phút\nvệ tinh, 2017",
-    temporal: "Luật ẩm và mưa\nLuật nghiêng",
+    rain: "Mưa mỗi 10 phút\nvệ tinh",
+    temporal: "Luật ẩm và mưa, hoặc AI\nLuật nghiêng",
     level: "Mức của\ntừng nút",
     operator: "Tin cho\nngười vận hành",
     ui: "Giao diện này",
   },
   temp: {
     Low: "Chưa có dấu hiệu bất thường",
-    Medium: "Luật ẩm và mưa: đất ở 60 cm gần mức ẩm nhất 30 ngày và mưa 72 giờ vượt ngưỡng",
+    Medium: "Luật ẩm và mưa: đất ở 60 cm gần mức ẩm nhất 30 ngày và mưa 72 giờ vượt ngưỡng. Ở nút dự báo bằng AI: điểm nguy cơ vượt ngưỡng",
     High: "Luật nghiêng: nút nghiêng bất thường",
     UNKNOWN: "Cảm biến lỗi hoặc thiếu số đo, chưa kết luận được",
   },
@@ -235,8 +273,28 @@ export const ABOUT = {
     "Bản thử nghiệm: nút thật mới chạy trong máng thí nghiệm, chưa kiểm chứng ngoài thực địa; không dùng để ra quyết định an toàn.",
     "Ngưỡng kiểm tra chất lượng mới hiệu chỉnh một phần; luật ẩm và mưa chọn trên chuỗi tính toán, không trên sạt lở thật.",
     "Tin nhắn chỉ gửi người vận hành. Phát tin cho cộng đồng do cơ quan có thẩm quyền thực hiện (QĐ 18/2021/QĐ-TTg).",
-    "Mức của nút do hai luật quyết định, không do mô hình AI.",
+    "AI là dự báo chính ở một nút mô phỏng và ở nút thật, chỉ để thử nghiệm; các nút còn lại dùng luật.",
   ] as const,
+  ai: {
+    title: "Dự báo bằng AI (thử nghiệm)",
+    text: [
+      "Một nút mô phỏng lấy cảnh báo từ mô hình rừng ngẫu nhiên học trên chuỗi mô phỏng nước trong đất. Khi AI không trả " +
+        "lời, nút tự chuyển về luật ẩm và mưa. Các nút còn lại khác dữ liệu AI đã học nên vẫn dùng luật.",
+      "Dự báo chính trên nút thật là hồi quy logistic nhận 5 đặc trưng nghiêng, rung và xác suất từ mô hình của Hoàng Khắc " +
+        "Anh Nhật, học từ 8 lần đo có tăng cường. Bỏ từng lần đo: bắt 6/7 lần sạt, báo quá sớm hoặc sai 3/8 lần khi chấm " +
+        "đúng 2 phút. Khi AI2 không trả lời, nút thật dùng luật nghiêng.",
+    ],
+    table: "Nút thật: chấm bằng cách bỏ từng lần đo",
+    head: ["cách báo", "bắt được", "quá sớm hoặc sai, trong 3 phút", "quá sớm hoặc sai, trong 2 phút"],
+    rows: [
+      ["Mô hình đang dùng (nghiêng, rung và AI2)", "6/7", "1/8", "3/8"],
+      ["Mô hình chỉ dùng nghiêng và rung", "6/7", "2/8", "3/8"],
+      ["Luật nghiêng 0,3°", "7/7", "3/8", "4/8"],
+      ["Báo sau khi mở nước 90 giây", "5/7", "0/8", "2/8"],
+    ],
+    after:
+      "AI2 và tăng cường không cải thiện so với mô hình 5 đặc trưng. Mới có 8 lần đo trong một máng, quá ít để kết luận.",
+  },
   codeHeaders: ["trên màn hình", "mã trong dữ liệu"] as const,
   codes: [
     ["Luật ẩm và mưa", "WSR"],

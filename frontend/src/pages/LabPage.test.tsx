@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 import { MemoryRouter } from "react-router"
@@ -23,7 +23,8 @@ const detail = (s: LabSession, state: LabSessionDetail["state"]): LabSessionDeta
   ...s, state, n_lost: 1, moisture_status: "chờ Anh Nhật xác nhận", moisture_mismatch: false,
   episodes: [{ packet_seq: 3, start_utc: s.first_ts_utc, end_utc: s.last_ts_utc, max_change_deg: 0.9012 }],
   ts_utc: [s.first_ts_utc, s.last_ts_utc], moisture_pct: [63.9, 64.2], soil_adc: [1893, 1891],
-  tilt_deg: [0, 0.9], tilt_change: [null, 0.9012], dynamic_rms_g: [0.004, 0.005],
+  tilt_deg: [0, 0.9], tilt_change: [null, 0.9012], dynamic_rms_g: [0.004, 0.005], packet_seq: [2, 3],
+  forecast: { mode: "ai", tau: 0.5, p: [null, 0.204], source: ["RULE", "AI"], reason: ["WARMUP", null], rule_only: [3] },
 })
 
 const server = setupServer()
@@ -34,7 +35,7 @@ afterAll(() => server.close())
 const down = http.get("*/api/*", () => HttpResponse.error())
 const ALERT: LabAlert = {
   alert_id: 5, session_id: 2, node_id: "LAB_NHAT_01", mode: "LIVE", packet_seq: 7, change_deg: 0.5234, message_status: "OFF",
-  ts_utc: "2026-12-24T07:44:58.300Z", raised_at: "2026-12-24T07:44:59.000Z", acked_at: null,
+  ts_utc: "2026-12-24T07:44:58.300Z", raised_at: "2026-12-24T07:44:59.000Z", acked_at: null, trigger: "RULE", p: null,
 }
 const AI2: LabAi2 = {
   status: "OK", ts_utc: [RADIO.first_ts_utc, RADIO.last_ts_utc], label: ["Normal", "Warning"],
@@ -67,7 +68,10 @@ describe("Nút thật", () => {
     expect(screen.getByText(LAB.radio)).toBeInTheDocument()
     expect(screen.getByText("Số đo nhận / mất: 4 / 1.")).toBeInTheDocument()
     expect(screen.getByText("Dịch chuyển nhanh từ 09:00:00 đến 09:00:30, đổi nhiều nhất 0,90° trong 20 giây.")).toBeInTheDocument()
-    expect(screen.getByText(LAB.cannotTell)).toBeInTheDocument()
+    expect(screen.getByText("Khả năng sạt trong 2 phút tới ở lần đo cuối: 0,20 trên thang 0 đến 1, báo từ 0,50.")).toBeInTheDocument()
+    expect(screen.getByText(LAB.forecast.limit)).toBeInTheDocument()
+    expect(screen.getByText("Luật nghiêng đã báo mà AI chưa báo: 1 lần đo.")).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(LAB.forecast.ruleOnly))).toBeInTheDocument()
     expect(screen.getByText(LAB.rule)).toBeInTheDocument()
     expect(screen.getByText(LAB.moisture)).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/NORMAL|ADVISORY|WATCH|WARNING|DANGER/)
@@ -103,7 +107,33 @@ describe("Nút thật", () => {
   })
 })
 
-describe("AI2 chạy song song (m17_6)", () => {
+describe("Dự báo bằng AI của nút thật (m17_7)", () => {
+  const withForecast = (f: Partial<LabSessionDetail["forecast"]>, alerts: LabAlert[] = []) => {
+    const d = detail(RADIO, "STILL")
+    server.use(http.get("*/lab-api/sessions/2", () => HttpResponse.json({ ...d, forecast: { ...d.forecast, ...f } })), ...lab([RADIO], { 2: "STILL" }, alerts))
+    open("/nut-that")
+  }
+  it.each(Object.entries(LAB.forecast.reasons))("says why the tilt rule decides: %s", async (reason, text) => {
+    withForecast({ p: [null, null], source: ["RULE", "RULE"], reason: ["WARMUP", reason], rule_only: [] })
+    expect(await screen.findByText(`${text}.`)).toBeInTheDocument()
+    expect(screen.queryByText(LAB.forecast.title)).not.toBeInTheDocument() // no empty plot
+  })
+  it("a session of before the forecast, and the forecast switched off", async () => {
+    withForecast({ p: [null, null], source: [null, null], reason: [null, null], rule_only: [] })
+    expect(await screen.findByText(LAB.forecast.before)).toBeInTheDocument()
+    cleanup()
+    withForecast({ mode: "rule", p: [null, null], source: [null, null], reason: [null, null], rule_only: [] })
+    expect(await screen.findByText(LAB.cannotTell)).toBeInTheDocument()
+    expect(screen.queryByText(LAB.forecast.before)).not.toBeInTheDocument()
+  })
+  it("an alert says what raised it", async () => {
+    withForecast({}, [{ ...ALERT, trigger: "AI", p: 0.93 }])
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cảnh báo thử nghiệm: AI đoán đất trong máng có thể sạt trong 2 phút tới, lúc 14:44:58.")
+    await waitFor(() => expect(screen.getByRole("table", { name: SENSOR.labAlerts })).toHaveTextContent("14:44:58AI0,52"))
+  })
+})
+
+describe("AI2 (m17_6)", () => {
   it("shows the class of the last packet, the counts and the limits, and raises nothing", async () => {
     server.use(http.get("*/lab-api/sessions/2/ai2", () => HttpResponse.json(AI2)), ...lab([RADIO], { 2: "STILL" }))
     const { container } = open("/nut-that")
@@ -144,7 +174,7 @@ describe("Cảnh báo thử nghiệm (m17_3)", () => {
     expect(container.textContent).not.toMatch(/NORMAL|ADVISORY|WATCH|WARNING|DANGER/)
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument())
-    expect(table()).toHaveTextContent("24/12/2026 14:44:580,52trực tiếp24/12/2026 14:46:00tắt")
+    expect(table()).toHaveTextContent("24/12/2026 14:44:58luật nghiêng0,52trực tiếp24/12/2026 14:46:00tắt")
   })
 
   it("one line per alert, and a replay says so", async () => {
