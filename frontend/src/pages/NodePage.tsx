@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react"
 import { useParams, useSearchParams } from "react-router"
-import { useLevels, useNodes, useNodeStates, useRunAlerts, useSensorLevels } from "@/api/hooks"
+import { useLevels, useMeta, useNodes, useNodeStates, useRunAlerts, useSensorLevels } from "@/api/hooks"
 import { BoutList } from "@/components/BoutList"
 import { Card, More } from "@/components/Card"
 import { LevelName } from "@/components/Names"
@@ -8,7 +8,7 @@ import { NodeChart } from "@/components/NodeChart"
 import { NodeTabs } from "@/components/NodeTabs"
 import { Swatches } from "@/components/Swatches"
 import { fmt } from "@/lib/format"
-import { HEALTH_VI, NODE_STATUS, SENSOR } from "@/lib/labels"
+import { FORECAST, HEALTH_VI, NODE_STATUS, whyLevel } from "@/lib/labels"
 import { vn } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
@@ -32,6 +32,7 @@ export function NodePage() {
 
   const { data: nodes, isPending, isError } = useNodes()
   const levels = useLevels()
+  const tau = useMeta().data?.ai_tau
   const legend: [string, ReactNode][] = useSensorLevels().map((l) => [l.color, <LevelName code={l.code} />])
 
   const selectedId = nodeId ?? searchParams.get("node") ?? nodes?.[0]?.node_id
@@ -63,7 +64,11 @@ export function NodePage() {
                   <span aria-hidden="true" className="mt-1 h-14 w-1.5 rounded-full" style={{ background: levels[st.level]?.color ?? "#999" }} />
                   <div>
                     <p className="text-2xl font-semibold"><LevelName code={st.level} /></p>
-                    <p className="text-sm">{SENSOR.why[st.level]}</p>
+                    <p className="text-sm">{whyLevel(st)}</p>
+                    <p className="text-sm">
+                      {FORECAST.source[st.forecast_source]}
+                      {st.ai_p != null && tau != null && `, ${FORECAST.now(fmt(st.ai_p / tau, 2))}`}
+                    </p>
                     <p className="text-sm text-muted-foreground">{`Số đo cuối ${vn(st.ts_utc)}`}</p>
                   </div>
                 </div>
@@ -112,7 +117,7 @@ export function NodePage() {
               ) : !states.data ? (
                 <p className="text-sm text-muted-foreground">Đang tải đồ thị…</p>
               ) : (
-                <NodeChart s={states.data} levels={levels} />
+                <NodeChart s={states.data} levels={levels} tau={tau} />
               )}
             </Card>
           )}

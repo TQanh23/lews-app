@@ -23,13 +23,23 @@ export interface LabSessionDetail extends LabSession {
   moisture_mismatch: boolean
   episodes: { packet_seq: number; start_utc: string; end_utc: string; max_change_deg: number }[]
   ts_utc: string[]
+  packet_seq: number[]
   moisture_pct: number[]
   soil_adc: number[]
   tilt_deg: number[]
   tilt_change: (number | null)[]
   dynamic_rms_g: number[]
+  /** m17_7: one value per packet, null for a packet stored before the forecast existed or with `forecast: rule`. */
+  forecast: {
+    mode: "ai" | "rule"
+    tau: number
+    p: (number | null)[]
+    source: ("AI" | "RULE" | null)[]
+    reason: (string | null)[]
+    rule_only: number[]
+  }
 }
-/** m17_3: raised by the tilt rule, held until somebody acknowledges it. */
+/** m17_3: raised by the forecast or by the tilt rule (`trigger`), held until somebody acknowledges it. */
 export interface LabAlert {
   alert_id: number
   session_id: number
@@ -41,9 +51,11 @@ export interface LabAlert {
   ts_utc: string
   raised_at: string
   acked_at: string | null
+  trigger: "AI" | "RULE"
+  p: number | null
 }
 
-/** m17_6: AI2 of Anh Nhật in shadow, one class per packet. No alert reads it. */
+/** m17_6: AI2 of Anh Nhật, one class per packet. No alert reads the class; the forecast reads the probabilities. */
 export type LabAi2 =
   | { status: "OFF" }
   | { status: "OK"; ts_utc: string[]; label: Ai2Class[]; proba: Record<Ai2Class, number[]>; in_domain: boolean[] }

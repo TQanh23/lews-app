@@ -8,7 +8,7 @@ import type { AlertPage, Area, MapInfo, Meta, Node, States, Status } from "@/api
 import { App } from "@/App"
 import { levelRuns } from "@/components/NodeChart"
 import { fmt } from "@/lib/format"
-import { AREA, LAB, SENSOR } from "@/lib/labels"
+import { AREA, FORECAST, LAB, SENSOR } from "@/lib/labels"
 
 vi.mock("@/components/ProvinceMap", () => ({
   ClassLegend: () => null,
@@ -41,6 +41,7 @@ const META: Meta = {
   sensor_levels: { Low: "NORMAL", Medium: "WARNING", High: "DANGER", UNKNOWN: "NODE_DEGRADED" },
   notify: {},
   wsr: {},
+  ai_tau: 0.025,
 }
 
 const MAP_INFO: MapInfo = {
@@ -189,6 +190,33 @@ describe("Overview and NodePage", () => {
     expect(screen.queryByText(/lớp nhạy cảm/)).not.toBeInTheDocument()
     expect(screen.getByText(/^Nút mất tín hiệu 1 giờ/)).toBeInTheDocument()
     expect(await screen.findByText("Độ ẩm đất ở 60 cm (%)")).toBeInTheDocument()
+  })
+
+  it.each([
+    ["AI", 0.05, "Điểm nguy cơ do AI tính vượt ngưỡng", "Dự báo bằng AI, điểm nguy cơ bằng 2,00 lần ngưỡng"],
+    ["WSR_FALLBACK", null, SENSOR.why.WARNING, "AI không trả lời, đang dùng luật ẩm và mưa"],
+  ] as const)("a node on the AI says what decided its level: %s", async (source, p, why, line) => {
+    setupApi()
+    const state = { ...NODES[0].state!, forecast_source: source, ai_p: p, ai_alarm: p && true }
+    server.use(
+      http.get("*/api/nodes", () => HttpResponse.json([{ ...NODES[0], state }])),
+      http.get("*/api/nodes/:id/states", () =>
+        HttpResponse.json({ ...STATES, forecast_source: ["AI", "AI", source], ai_p: [0.01, 0.05, p], ai_alarm: [false, true, p && true] })),
+    )
+    const { container } = renderAt("/theo-doi-nut/N1")
+    expect(await screen.findByText(why)).toBeInTheDocument()
+    expect(await screen.findByText(line)).toBeInTheDocument()
+    expect(await screen.findByText(FORECAST.score)).toBeInTheDocument()
+    expect(screen.getByText(FORECAST.legend.off)).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/0,05|5,0 ?%/) // the score is no probability
+  })
+
+  it("a node on the rule says why, and has no AI plot", async () => {
+    setupApi()
+    renderAt("/theo-doi-nut/N1")
+    expect(await screen.findByText("Nút này khác dữ liệu AI đã học, nên dùng luật ẩm và mưa")).toBeInTheDocument()
+    expect(await screen.findByText("Độ ẩm đất ở 60 cm (%)")).toBeInTheDocument()
+    expect(screen.queryByText(FORECAST.score)).not.toBeInTheDocument()
   })
 
   it("selects N2 from ?node=N2 and shows empty state message", async () => {

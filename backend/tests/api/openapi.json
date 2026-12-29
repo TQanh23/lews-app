@@ -515,6 +515,10 @@
       },
       "Meta": {
         "properties": {
+          "ai_tau": {
+            "title": "Ai Tau",
+            "type": "number"
+          },
           "levels": {
             "items": {
               "$ref": "#/components/schemas/LevelInfo"
@@ -568,6 +572,7 @@
           "levels",
           "sensor_levels",
           "wsr",
+          "ai_tau",
           "notify"
         ],
         "title": "Meta",

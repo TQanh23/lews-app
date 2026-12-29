@@ -367,6 +367,8 @@ export interface components {
         };
         /** Meta */
         Meta: {
+            /** Ai Tau */
+            ai_tau: number;
             /** Levels */
             levels: components["schemas"]["LevelInfo"][];
             /** Notify */

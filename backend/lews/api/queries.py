@@ -137,10 +137,12 @@ def meta() -> dict:
     wc = yaml.safe_load((data.REPO / "config" / "warning_config.yaml").read_text(encoding="utf-8"))
     nc = yaml.safe_load((data.REPO / "config" / "notify_config.yaml").read_text(encoding="utf-8"))["notify"]
     wsr = wc.get("temporal_detectors", {}).get("WSR", {})
+    sel = json.loads((data.REPO / "packs" / "m14_7" / "m14_7_selected.json").read_text(encoding="utf-8"))
     return {
         "levels": [{"code": k, **v} for k, v in data.levels().items()],
         "sensor_levels": dict(wc["warning_engine"]["sensor_levels"]),
         "wsr": {"kappa": wsr.get("kappa"), "r_mm": wsr.get("r_mm")},
+        "ai_tau": float(sel["Q14_7a"]["R7"]["tau"]),
         "notify": {k: nc[k] for k in NOTIFY_KEYS},
     }
 

@@ -6,7 +6,7 @@ import { vnClock } from "@/lib/time"
 
 const CLASSES: Ai2Class[] = ["Normal", "Warning", "Critical"]
 
-/** m17_6: AI2 of Anh Nhật next to the tilt rule, one cell per packet. Never an alert, never a level. */
+/** m17_6: AI2 of Anh Nhật, one cell per packet. Its class is never an alert, never a level. */
 export function LabAi2Panel({ id }: { id: number }) {
   const { data, isError } = useLabAi2(id)
   const n = data?.status === "OK" ? data.label.length : 0

@@ -137,7 +137,7 @@ def create_app(url: str = None, channel=None) -> FastAPI:
                 "moisture_mismatch": any(abs(m - r["moisture_node_pct"]) > MISMATCH_PCT for m, r in zip(moisture, rows)),
                 "episodes": [{"packet_seq": seq_at[a], "start_utc": ts(a), "end_utc": ts(b), "max_change_deg": c}
                              for a, b, c in core.episodes(tilt, change)],
-                "ts_utc": [ts(t) for t, _ in tilt], "moisture_pct": moisture, "soil_adc": [r["soil_adc"] for r in rows],
+                "ts_utc": [ts(t) for t, _ in tilt], "packet_seq": seq, "moisture_pct": moisture, "soil_adc": [r["soil_adc"] for r in rows],
                 "tilt_deg": [x for _, x in tilt], "tilt_change": change,
                 "dynamic_rms_g": [r["dynamic_rms_g"] for r in rows],
                 "forecast": {"mode": cfg["forecast"], "tau": core.TAU,

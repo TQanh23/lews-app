@@ -168,6 +168,7 @@ class Meta(BaseModel):
     levels: list[LevelInfo]  # warning_config.yaml order
     sensor_levels: dict[str, str]  # temporal class of the sensors -> level (m17_5: no LSA class)
     wsr: dict[str, float | None]  # kappa, r_mm
+    ai_tau: float  # threshold of ai_p (m14_7, frozen); the page shows ai_p / ai_tau, never ai_p as a percentage
     notify: dict[str, str | int | float | bool]  # min_level, cooldown_h, notify_degraded, max_messages_per_run
 
 

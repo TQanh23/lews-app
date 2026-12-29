@@ -157,7 +157,7 @@ services:
     env_file: .env  # LEWS_NOTIFY_SEND, LEWS_LIVE_CHANNEL, SMSGW_* / ZALO_* (never in the image)
     environment:
       <<: *app-env
-      LEWS_AI_URL: http://ai:8600
+      LEWS_AI_URL: http://lews-ai.internal:8600
     volumes:
       - ./backend/results/m16_12:/app/backend/results/m16_12  # send log m16_12_send_log.jsonl
     depends_on:  # not on `ai` (m17_7): without it the worker runs on WSR
@@ -175,6 +175,9 @@ services:
       - ./backend/results/m14_7/models:/app/backend/results/m14_7/models:ro  # R7_s17.joblib, SHA256 vs the manifest
     ports:
       - "127.0.0.1:8600:8600"
+    networks:
+      default:
+        aliases: [lews-ai.internal]  # m17_7: with `ai` stopped the bare name takes 4 s to fail in the Docker DNS, this one 0.01 s
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8600/health', timeout=3)"]
       interval: 10s
@@ -188,7 +191,7 @@ services:
     command: ["python", "-m", "lews.ai", "shadow"]
     environment:
       <<: *app-env
-      LEWS_AI_URL: http://ai:8600
+      LEWS_AI_URL: http://lews-ai.internal:8600
     depends_on:  # not on `ai`: without the service the process waits and records AI_DOWN
       loader:
         condition: service_completed_successfully

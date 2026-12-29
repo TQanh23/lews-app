@@ -4,7 +4,7 @@ import type { Node } from "@/api/client"
 import { useLevels } from "@/api/hooks"
 import { useLabAlerts, useLabSession, useLabSessions } from "@/api/lab"
 import { fmt } from "@/lib/format"
-import { LAB, NODE_STATUS, SENSOR, SIM, nodeName } from "@/lib/labels"
+import { LAB, NODE_STATUS, SENSOR, SIM, nodeName, whyLevel } from "@/lib/labels"
 import { labState } from "@/lib/lab"
 import { vn } from "@/lib/time"
 import { Card } from "./Card"
@@ -32,7 +32,7 @@ function note(n: Node): string {
   if (!n.state) return "Chưa có số đo nào được xử lý"
   if (n.run_status !== "RUNNING") return `${NODE_STATUS[n.run_status] ?? n.run_status}, số đo cuối ${vn(n.state.ts_utc)}`
   if (n.silent_min != null && n.silent_min >= 60) return `Mất tín hiệu ${fmt(n.silent_min / 60, 0)} giờ, số đo cuối ${vn(n.state.ts_utc)}`
-  return `${SENSOR.why[n.state.level] ?? ""}, lúc ${vn(n.state.ts_utc)}`
+  return `${whyLevel(n.state)}, lúc ${vn(n.state.ts_utc)}`
 }
 
 /** Every node in one line: level, why, since when. The real node has its own state and never a level (m17_5). */

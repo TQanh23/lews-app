@@ -16,6 +16,7 @@ def test_meta(empty):
     assert [lv["code"] for lv in m["levels"]] == list(data.levels())
     assert m["sensor_levels"] == SENSOR_LEVELS
     assert m["wsr"] == {"kappa": 1, "r_mm": 80}
+    assert m["ai_tau"] == 0.02758531617629184
     assert m["notify"]["min_level"] == "WARNING"
     assert set(m["notify"]) == {"min_level", "cooldown_h", "notify_degraded", "max_messages_per_run"}
 

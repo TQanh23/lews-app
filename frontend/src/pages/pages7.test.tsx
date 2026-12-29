@@ -37,6 +37,7 @@ const META: Meta = {
   sensor_levels: { Low: "NORMAL", Medium: "WARNING", High: "DANGER", UNKNOWN: "NODE_DEGRADED" },
   notify: { min_level: "WARNING", cooldown_h: 6, notify_degraded: true, max_messages_per_run: 5 },
   wsr: { kappa: 0.65, r_mm: 80 },
+  ai_tau: 0.025,
 }
 
 const MAP_INFO: MapInfo = {
