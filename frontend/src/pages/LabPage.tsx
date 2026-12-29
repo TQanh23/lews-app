@@ -4,21 +4,23 @@ import { Card, More } from "@/components/Card"
 import { LabAi2Panel } from "@/components/LabAi2Panel"
 import { LabAlertBar, LabAlertTable, LabSound } from "@/components/LabAlerts"
 import { LabChart } from "@/components/LabChart"
+import { LabLevelBand } from "@/components/LabLevelBand"
 import { NodeTabs } from "@/components/NodeTabs"
 import { fmt } from "@/lib/format"
 import { LAB } from "@/lib/labels"
-import { labState, sourceText } from "@/lib/lab"
+import { labNow, noCritical, sourceText } from "@/lib/lab"
 import { vn, vnClock } from "@/lib/time"
 
-/** m17_2: the real lab node, live or replayed. m17_3: its own test alerts. No level NORMAL..DANGER. */
+/** m17_2: the real lab node, live or replayed. m17_3: its own test alerts. m17_8: its own three levels, no level NORMAL..DANGER. */
 export function LabPage() {
   const [chosen, setChosen] = useState<number>()
   const sessions = useLabSessions()
   const id = chosen ?? sessions.data?.[0]?.session_id
   const { data: s, isError } = useLabSession(id)
-  const state = s && labState(s)
+  const now = s && labNow(s)
   const f = s?.forecast
-  const last = (f?.source.length ?? 0) - 1
+  const p = f?.p[f.p.length - 1]
+  const missing = s && noCritical(s)
 
   return (
     <div className="flex flex-col gap-5">
@@ -43,18 +45,17 @@ export function LabPage() {
         <>
           <Card>
             <div className="flex items-start gap-4">
-              <span aria-hidden="true" className="mt-1 h-14 w-1.5 rounded-full" style={{ background: state!.color }} />
+              <span aria-hidden="true" className="mt-1 h-24 w-2 rounded-full" style={{ background: now!.color }} />
               <div>
-                <p role="status" className="text-2xl font-semibold">{state!.label}</p>
+                <p role="status" className="text-4xl font-semibold">{now!.label}</p>
+                <p className="mb-1 text-lg">{now!.note}</p>
+                {now!.state && <p className="text-sm">{now!.state}</p>}
                 <p className="text-sm">{sourceText(s)}</p>
                 <p className="text-sm text-muted-foreground">{`Lần đo cuối lúc ${vnClock(s.last_ts_utc)}`}</p>
               </div>
             </div>
-            {f?.mode === "ai" && (
-              <p className="text-sm">
-                {f.p[last] != null ? LAB.forecast.now(fmt(f.p[last], 2), fmt(f.tau, 2)) : f.source[last] ? `${LAB.forecast.reasons[f.reason[last] ?? ""] ?? LAB.forecast.reasons.GAP}.` : LAB.forecast.before}
-              </p>
-            )}
+            {f && p != null && <p className="text-sm">{LAB.forecast.now(fmt(p, 2), fmt(f.tau, 2))}</p>}
+            {missing && <p className="text-sm font-medium">{missing}</p>}
             <p className="text-sm text-muted-foreground">{f?.mode === "ai" ? LAB.forecast.limit : LAB.cannotTell}</p>
             {s.moisture_mismatch && <p className="text-sm text-amber-900">{LAB.mismatch}</p>}
             <More title="Chi tiết và phiên đo khác">
@@ -79,7 +80,10 @@ export function LabPage() {
               <LabAlertTable />
             </More>
           </Card>
-          <Card title="Diễn biến"><LabChart s={s} /></Card>
+          <Card title="Diễn biến">
+            <LabChart s={s} />
+            <LabLevelBand s={s} />
+          </Card>
           <LabAi2Panel id={s.session_id} />
         </>
       )}

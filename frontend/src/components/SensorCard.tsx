@@ -5,7 +5,7 @@ import { useLevels } from "@/api/hooks"
 import { useLabAlerts, useLabSession, useLabSessions } from "@/api/lab"
 import { fmt } from "@/lib/format"
 import { LAB, NODE_STATUS, SENSOR, SIM, nodeName, whyLevel } from "@/lib/labels"
-import { labState } from "@/lib/lab"
+import { labNow } from "@/lib/lab"
 import { vn } from "@/lib/time"
 import { Card } from "./Card"
 import { LabAlertBar } from "./LabAlerts"
@@ -35,14 +35,15 @@ function note(n: Node): string {
   return `${whyLevel(n.state)}, lúc ${vn(n.state.ts_utc)}`
 }
 
-/** Every node in one line: level, why, since when. The real node has its own state and never a level (m17_5). */
+/** Every node in one line: level, why, since when. The real node has its own three levels (m17_8), never
+ *  those of the simulated nodes. */
 export function SensorCard({ nodes, message }: { nodes: Node[]; message?: string }) {
   const levels = useLevels()
   const sessions = useLabSessions()
   const lab = sessions.data?.[0]
   const s = useLabSession(lab?.session_id).data
-  const open = (useLabAlerts().data ?? []).some((a) => a.session_id === lab?.session_id && !a.acked_at)
-  const state = s && labState(s)
+  const open = (useLabAlerts().data ?? []).find((a) => a.session_id === lab?.session_id && !a.acked_at)
+  const now = s && labNow(s)
   return (
     <Card title={SENSOR.now}>
       <ul className="-mx-2 flex flex-col">
@@ -64,12 +65,17 @@ export function SensorCard({ nodes, message }: { nodes: Node[]; message?: string
           name={lab ? nodeName(lab.node_id) : LAB.name}
           tag={LAB.real}
           id={lab?.node_id}
-          color={open ? "#b91c1c" : state?.color}
-          state={open ? <span className="text-red-700">{LAB.short}</span> : (state?.label ?? "–")}
+          color={now?.color}
+          state={now?.label ?? "–"}
           note={
             sessions.isError ? LAB.off
             : !lab ? (sessions.isPending ? "Đang tải…" : LAB.empty)
-            : `${lab.transmission === "RADIO" ? "Đo trực tiếp" : "Phát lại phiên đo"} trong máng thí nghiệm, ${vn(lab.last_ts_utc)}`
+            : [
+                open && LAB.waiting(LAB.levels[open.level].name),
+                now?.note,
+                s && !s.forecast.critical_available && s.state !== "OFFLINE" && LAB.noCritical.short,
+                `${lab.transmission === "RADIO" ? "đo trực tiếp" : "phát lại phiên đo"} trong máng thí nghiệm, ${vn(lab.last_ts_utc)}`,
+              ].filter(Boolean).join(" · ")
           }
         />
       </ul>

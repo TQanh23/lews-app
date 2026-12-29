@@ -16,6 +16,7 @@ export interface LabSession {
   last_ts_utc: string
   last_ingested_at: string
 }
+export type LabLevel = "NORMAL" | "WARNING" | "CRITICAL"
 export interface LabSessionDetail extends LabSession {
   state: "OFFLINE" | "NO_REFERENCE" | "MOVING" | "STILL"
   n_lost: number
@@ -29,11 +30,16 @@ export interface LabSessionDetail extends LabSession {
   tilt_deg: number[]
   tilt_change: (number | null)[]
   dynamic_rms_g: number[]
+  /** m17_8: of this node only, not the levels of the simulated nodes nor the class of AI2. */
+  level: LabLevel[]
   /** m17_7: one value per packet, null for a packet stored before the forecast existed or with `forecast: rule`. */
   forecast: {
     mode: "ai" | "rule"
     tau: number
     p: (number | null)[]
+    p_critical: (number | null)[]
+    /** Could the newest packet be Critical at all? */
+    critical_available: boolean
     source: ("AI" | "RULE" | null)[]
     reason: (string | null)[]
     rule_only: number[]
@@ -47,13 +53,21 @@ export interface LabAlert {
   mode: "LIVE" | "REPLAY"
   packet_seq: number
   change_deg: number
-  message_status: "OFF" | "PENDING" | "DRY_RUN" | "SENT" | "FAILED" | "INTERRUPTED"
+  message_status: LabMessage
   ts_utc: string
   raised_at: string
   acked_at: string | null
   trigger: "AI" | "RULE"
   p: number | null
+  /** m17_8: the highest level it reached; the critical_* fields are null until it is CRITICAL. */
+  level: "WARNING" | "CRITICAL"
+  critical_packet_seq: number | null
+  critical_p: number | null
+  critical_ts_utc: string | null
+  critical_at: string | null
+  critical_message_status: LabMessage | null
 }
+export type LabMessage = "OFF" | "PENDING" | "DRY_RUN" | "SENT" | "FAILED" | "INTERRUPTED"
 
 /** m17_6: AI2 of Anh Nhật, one class per packet. No alert reads the class; the forecast reads the probabilities. */
 export type LabAi2 =
