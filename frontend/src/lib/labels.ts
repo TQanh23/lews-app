@@ -65,6 +65,11 @@ export const LAB = {
   levelBand: "Mức theo từng lần đo",
   lastLevel: (name: string) => `Mức ở lần đo cuối là ${name}, không phải mức hiện tại`,
   levelNow: "Mức lúc này",
+  // Normal in two cases where "Chưa thấy dấu hiệu" in green misleads: the tilt rule is on while the forecast is not (the
+  // rule decides no level then), and a session that was higher before. Same level, other words and a neutral colour.
+  normalBut: { color: "#95A5A6", moving: "Góc đang đổi nhanh, nhưng AI chưa báo có thể sạt", past: "Chưa thấy dấu hiệu mới" },
+  past: (name: string, clock: string) => `Phiên này đã lên ${name} lúc ${clock}`,
+  pastNote: "Mức giảm không có nghĩa là đất đã trở lại như cũ.",
   waiting: (name: string) => `Cảnh báo ${name} chờ xác nhận`,
   noCritical: {
     rule: "Chỉ có luật nghiêng, chưa đánh giá được mức Critical",
@@ -323,6 +328,7 @@ export const ABOUT = {
     ],
     notes: [
       "Critical không có nghĩa là chắc chắn sạt; khối trượt nhỏ có thể không lên tới Critical.",
+      "Khi AI chạy, luật nghiêng không quyết định mức, nên nút có thể còn ở Normal lúc góc đã đổi nhanh. Sau khi đất sạt và nằm yên, mức cũng có thể về Normal.",
       "Khi AI2 không trả lời thì chỉ có Normal và Warning. Ba mức này chỉ của nút thật, khác mức của nút mô phỏng và khác lớp của AI2.",
       "Nút thật, bộ mô phỏng máng và AI2 do Hoàng Khắc Anh Nhật làm.",
     ],

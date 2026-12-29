@@ -55,7 +55,7 @@ export function LabLevelNow() {
   return (
     <p className="flex items-center gap-2 text-sm">
       <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ background: now.color }} />
-      <span>{LAB.levelNow}: <b>{now.label}</b>. {now.note}.</span>
+      <span>{LAB.levelNow}: <b>{now.label}</b>. {now.note}.{now.past && ` ${now.past}. ${LAB.pastNote}`}</span>
     </p>
   )
 }

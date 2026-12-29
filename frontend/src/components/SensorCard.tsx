@@ -73,6 +73,7 @@ export function SensorCard({ nodes, message }: { nodes: Node[]; message?: string
             : [
                 open && LAB.waiting(LAB.levels[open.level].name),
                 now?.note,
+                now?.past,
                 s && !s.forecast.critical_available && s.state !== "OFFLINE" && LAB.noCritical.short,
                 `${lab.transmission === "RADIO" ? "đo trực tiếp" : "phát lại phiên đo"} trong máng thí nghiệm, ${vn(lab.last_ts_utc)}`,
               ].filter(Boolean).join(" · ")

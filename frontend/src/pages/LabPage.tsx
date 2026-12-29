@@ -49,6 +49,7 @@ export function LabPage() {
               <div>
                 <p role="status" className="text-4xl font-semibold">{now!.label}</p>
                 <p className="mb-1 text-lg">{now!.note}</p>
+                {now!.past && <p className="mb-1 font-medium">{`${now!.past}. ${LAB.pastNote}`}</p>}
                 {now!.state && <p className="text-sm">{now!.state}</p>}
                 <p className="text-sm">{sourceText(s)}</p>
                 <p className="text-sm text-muted-foreground">{`Lần đo cuối lúc ${vnClock(s.last_ts_utc)}`}</p>
