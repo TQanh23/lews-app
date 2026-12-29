@@ -13,7 +13,8 @@ FLOATS = ("soilMoistureRelativePct", "acc_magnitude_mean_g", "dynamic_rms_g", "d
 BOOT_TOL_S = 75.0     # the first packet of a boot is sent after ~70 s, so two boots are always further apart
 LATE_MAX_S = 600.0    # a packet delayed longer than BOOT_TOL_S (Wi-Fi down, queue) still continues its session
 RULE_DEG, RULE_S = 0.3, 20.0
-TAU = 0.5             # threshold of the m17_7 forecast, fixed before the runs were scored; load() checks it against the file
+TAU = 0.5             # threshold of both models (m17_7, m17_8), fixed before the runs were scored; forecast checks it against the files
+LEVELS = ("NORMAL", "WARNING", "CRITICAL")  # m17_8: of this node only, not the levels NORMAL..DANGER of the simulated nodes
 JITTER_S = 0.5
 FRESH_S = 120.0       # an older packet (backlog of server.js at the first poll) is stored but raises no alert
 
@@ -76,22 +77,30 @@ def episodes(packets: list, change: list) -> list:
     return out
 
 
-def fires(change: list, p: list) -> list:
-    """Is each packet on: by the forecast (p >= TAU) when it has a p, else by the tilt rule (m17_7)."""
-    return [q >= TAU if q is not None else c is not None and c >= RULE_DEG for c, q in zip(change, p)]
+def levels(change: list, p: list, p_critical: list) -> list:
+    """Level of each packet (m17_8), as an index of LEVELS. Without p the tilt rule decides and Critical is never given."""
+    return [int(c is not None and c >= RULE_DEG) if q is None else 2 if k is not None and k >= TAU else int(q >= TAU)
+            for c, q, k in zip(change, p, p_critical)]
 
 
-def alert_packet(packets: list, on: list, since_ms: int, handled_ms: int | None) -> int | None:
-    """Index of the packet that raises an alert (m17_3), or None. on: `fires`.
+def alert_packet(packets: list, level: list, since_ms: int, handled_ms: int | None, handled_level: int = 0) -> int | None:
+    """Index of the packet that raises an alert (m17_3), or None. level: `levels`; from 1 on a packet can raise.
     since_ms: window_end of the packet just stored (only it and later ones can raise). handled_ms: newest window_end when
     the previous alert of the session was acknowledged, None when there was none; a new alert then needs a packet that
-    is off after it, so an acknowledged slide that goes on does not alert again at every packet."""
+    is Normal after it, so an acknowledged slide that goes on does not alert again at every packet. handled_level: level of
+    that alert; a packet above it alerts at once (m17_8: acknowledging a Warning does not silence Critical)."""
     armed = handled_ms is None
-    for i, ((t, _), x) in enumerate(zip(packets, on)):
+    for i, ((t, _), x) in enumerate(zip(packets, level)):
         if handled_ms is not None and t <= handled_ms:
             continue
         if not x:
             armed = True
-        elif armed and t >= since_ms:
+        elif (armed or x > handled_level) and t >= since_ms:
             return i
     return None
+
+
+def critical_packet(packets: list, level: list, since_ms: int, handled_ms: int | None) -> int | None:
+    """Index of the packet that takes the open alert to Critical (m17_8), or None; since_ms and handled_ms as in alert_packet."""
+    return next((i for i, ((t, _), x) in enumerate(zip(packets, level))
+                 if x == 2 and t >= since_ms and (handled_ms is None or t > handled_ms)), None)

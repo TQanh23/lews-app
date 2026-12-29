@@ -1,0 +1,26 @@
+{
+ "model_id": "m17_7_a5_sim_only_s2",
+ "file": "m17_7_a5_sim_only_model.json",
+ "sha256": "05358cdb04781bb36e0c32661acb852feda3d5438d68cbb1e1c4704165fe4d89",
+ "source": "lews-system experiments/live/m17_7/m17_7_a5_sim_only_model.json (m17_7 amendment A5, frozen); used for the Critical level since m17_8 (artifacts/decisions/m17_8_three_levels_plan.md), which replaces the status written inside the file",
+ "features": [
+  "dtilt20",
+  "dtilt60",
+  "tilt_abs",
+  "vib_log",
+  "gyro_ex",
+  "ai2_warning",
+  "ai2_critical"
+ ],
+ "threshold_selection": "fixed at 0.5 beforehand, not searched",
+ "training_dataset": {
+  "repo": "HoangKhacAnhNhat/landside",
+  "commit": "d3e86b0",
+  "file": "outputs/module_06/dataset_B_landslide/dataset_B_landslide.csv",
+  "sha256": "55c14a3609c706b9d8dabd6e42c99a85610df60c6f5f2a7bc6a92e7077e5b261",
+  "label": "landslide_state == Critical"
+ },
+ "simulator_author": "Hoàng Khắc Anh Nhật",
+ "provenance": "SIMULATED_SENSOR",
+ "status": "NOT_VALIDATED: never learned from a measured run; Critical does not mean that a slide is certain"
+}

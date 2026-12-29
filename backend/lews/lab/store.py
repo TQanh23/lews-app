@@ -1,4 +1,4 @@
-"""Storage of the lab node (m17_2, m17_3, m17_7): tables of db/migrations/008, 009 and 011 on PostgreSQL, or the same tables in SQLite.
+"""Storage of the lab node (m17_2, m17_3, m17_7, m17_8): tables of db/migrations/008, 009, 011 and 012 on PostgreSQL, or the same tables in SQLite.
 URL: LEWS_LAB_DB_URL, else LEWS_DB_URL, else the SQLite file results/lab/lab.sqlite. Every timestamp is UTC.
 """
 import os
@@ -37,12 +37,15 @@ LAB_ALERT = Table(  # m17_3, db/migrations/009_lab_alert.sql
     Column("packet_seq", BigInteger, nullable=False), Column("window_end_ms", BigInteger, nullable=False),
     Column("change_deg", Float, nullable=False), Column("raised_at", TS, nullable=False),
     Column("message_status", Text, nullable=False), Column("acked_at", TS), Column("handled_ms", BigInteger),
-    Column("trigger", Text, nullable=False, server_default="RULE"), Column("p", Float))  # m17_7, migration 011
+    Column("trigger", Text, nullable=False, server_default="RULE"), Column("p", Float),  # m17_7, migration 011
+    Column("level", Text, nullable=False, server_default="WARNING"), Column("critical_packet_seq", BigInteger),  # m17_8, 012
+    Column("critical_window_end_ms", BigInteger), Column("critical_p", Float), Column("critical_at", TS),
+    Column("critical_message_status", Text))
 LAB_FORECAST = Table(  # m17_7, db/migrations/011_lab_forecast.sql
     "lab_forecast", MD, Column("session_id", BigInteger, primary_key=True),
     Column("packet_seq", BigInteger, primary_key=True), Column("window_end_ms", BigInteger, primary_key=True),
     Column("p", Float), Column("ai2_warning", Float), Column("ai2_critical", Float),
-    Column("source", Text, nullable=False), Column("reason", Text))
+    Column("source", Text, nullable=False), Column("reason", Text), Column("p_critical", Float))
 TABLES = [LAB_SESSION, LAB_PACKET, LAB_ALERT, LAB_FORECAST]
 SAME_PACKET = and_(*(LAB_FORECAST.c[k] == LAB_PACKET.c[k] for k in ("session_id", "packet_seq", "window_end_ms")))
 
@@ -68,7 +71,8 @@ class Store:
             from lews.db.migrate import add_missing_columns
             self.engine = create_engine(url, connect_args={"timeout": 30})
             MD.create_all(self.engine)
-            add_missing_columns(self.engine, LAB_ALERT)  # a file written before m17_7
+            for table in (LAB_ALERT, LAB_FORECAST):  # a file written before m17_7 or m17_8
+                add_missing_columns(self.engine, table)
         else:
             from lews.db.migrate import migrate
             self.engine = create_engine(url, connect_args={"options": "-c TimeZone=UTC"}, pool_pre_ping=True)
@@ -99,8 +103,8 @@ class Store:
 
     def add(self, session: dict, packet: dict, boot_count: int = None, fresh: bool = False, message: str = "OFF",
             forecast=None):
-        """Store one packet in its boot session (opened when needed): (is it new, the alert it raised or None).
-        fresh: the packet may raise an alert; message: message_status of a new alert (OFF or PENDING).
+        """Store one packet in its boot session (opened when needed): (is it new, the alert it raised or took to Critical, or None).
+        fresh: the packet may do so; message: status of the message of that step (OFF or PENDING).
         forecast: (rows of lews.lab.forecast.score) -> the lab_forecast columns of this packet, stored with it.
         session: source, transmission, provenance, node_id; packet: the lab_packet columns except the session and
         ingested_at."""
@@ -128,24 +132,36 @@ class Store:
             return True, self._raise(c, sid, session, end_ms, message, now) if fresh else None
 
     def _raise(self, c, sid: int, session: dict, since_ms: int, message: str, now: datetime) -> dict | None:
-        """At most one alert per session waits for its acknowledgement; same transaction as the packet."""
+        """At most one alert per session waits for its acknowledgement, at the highest level it reached (m17_8); same transaction
+        as the packet."""
         p, a = LAB_PACKET.c, LAB_ALERT.c
         last = c.execute(select(LAB_ALERT).where(a.session_id == sid).order_by(a.alert_id.desc()).limit(1)).mappings().first()
-        if last and last["acked_at"] is None:
+        waiting = last and last["acked_at"] is None
+        if waiting and last["level"] == "CRITICAL":
             return None
-        rows = c.execute(select(p.window_end_ms, p.tilt_deg, p.packet_seq, LAB_FORECAST.c.p)
+        rows = c.execute(select(p.window_end_ms, p.tilt_deg, p.packet_seq, LAB_FORECAST.c.p, LAB_FORECAST.c.p_critical)
                          .join(LAB_FORECAST, SAME_PACKET, isouter=True).where(p.session_id == sid)
                          .order_by(p.window_end_ms, p.packet_seq)).all()
         tilt = [(r[0], r[1]) for r in rows]
         change, prob = core.tilt_change(tilt), [r[3] for r in rows]
-        i = core.alert_packet(tilt, core.fires(change, prob), since_ms, last["handled_ms"] if last else None)
+        level = core.levels(change, prob, [r[4] for r in rows])
+        handled = c.execute(select(func.max(a.handled_ms)).where(a.session_id == sid)).scalar()
+        i = (core.critical_packet(tilt, level, since_ms, handled) if waiting else
+             core.alert_packet(tilt, level, since_ms, handled, core.LEVELS.index(last["level"]) if last else 0))
         if i is None:
             return None
+        critical = {} if level[i] < 2 else {
+            "level": "CRITICAL", "critical_packet_seq": rows[i][2], "critical_window_end_ms": rows[i][0], "critical_p": rows[i][4],
+            "critical_at": now, "critical_message_status": message}
+        if waiting:
+            c.execute(update(LAB_ALERT).where(a.alert_id == last["alert_id"]).values(**critical))
+            return {**last, **critical}
         if change[i] is None:  # forecast on a late clock: no packet within 20.5 s, but k-2 exists
             change[i] = abs(rows[i][1] - next(r[1] for r in rows if r[2] == rows[i][2] - 2))
         row = {"session_id": sid, "mode": "LIVE" if session["transmission"] == "RADIO" else "REPLAY",
                "packet_seq": rows[i][2], "window_end_ms": rows[i][0], "change_deg": change[i], "raised_at": now,
-               "message_status": message, "trigger": "RULE" if prob[i] is None else "AI", "p": prob[i]}
+               "message_status": "OFF" if critical else message, "trigger": "RULE" if prob[i] is None else "AI", "p": prob[i],
+               "level": "WARNING", **critical}
         return {**row, "alert_id": c.execute(insert(LAB_ALERT).values(**row).returning(a.alert_id)).scalar_one()}
 
     def alerts(self, limit: int = 50) -> list:
@@ -168,12 +184,13 @@ class Store:
                       .values(acked_at=datetime.now(timezone.utc), handled_ms=newest))
         return True
 
-    def message_status(self, status: str, alert_id: int = None):
-        """Result of one message; without alert_id: PENDING rows left by a stopped service (never sent again)."""
+    def message_status(self, status: str, alert_id: int = None, column: str = "message_status"):
+        """Result of one message (column: message_status or critical_message_status); without alert_id: PENDING rows left by a
+        stopped service (never sent again)."""
         a = LAB_ALERT.c
-        where = a.alert_id == alert_id if alert_id is not None else a.message_status == "PENDING"
+        where = a.alert_id == alert_id if alert_id is not None else a[column] == "PENDING"
         with self.engine.begin() as c:
-            c.execute(update(LAB_ALERT).where(where).values(message_status=status))
+            c.execute(update(LAB_ALERT).where(where).values({column: status}))
 
     def sessions(self, limit: int = 50, session_id: int = None) -> list:
         """Newest first, with the packet count and the window range of each session."""
@@ -188,9 +205,9 @@ class Store:
             return [dict(r) for r in c.execute(q).mappings()]
 
     def packets(self, session_id: int) -> list:
-        """The packets with their forecast (p, source, reason; all None when none was stored)."""
+        """The packets with their forecast (p, p_critical, source, reason; all None when none was stored)."""
         p, f = LAB_PACKET.c, LAB_FORECAST.c
-        q = (select(LAB_PACKET, f.p, f.source, f.reason).join(LAB_FORECAST, SAME_PACKET, isouter=True)
+        q = (select(LAB_PACKET, f.p, f.p_critical, f.source, f.reason).join(LAB_FORECAST, SAME_PACKET, isouter=True)
              .where(p.session_id == session_id).order_by(p.window_end_ms, p.packet_seq))
         with self.engine.connect() as c:
             return [dict(r) for r in c.execute(q).mappings()]

@@ -59,12 +59,14 @@ def test_live_tables_equal_migration(table):
 
 @pytest.mark.parametrize("table", ["lab_session", "lab_packet", "lab_alert", "lab_forecast"])
 def test_lab_tables_equal_migration(table):
-    """m17_2: lews/lab/store.py TABLES = 008_lab_node.sql + 009_lab_alert.sql + 011_lab_forecast.sql, as for the live tables."""
+    """m17_2: lews/lab/store.py TABLES = 008_lab_node.sql + 009_lab_alert.sql + 011_lab_forecast.sql + 012_lab_level.sql, as for the live tables."""
     from lews.lab.store import TABLES
     text = [(SQL.parent / f).read_text(encoding="utf-8")
             for f in ("008_lab_node.sql", "009_lab_alert.sql", "011_lab_forecast.sql")]
     sql = {k: v for t in text for k, v in sql_tables(t).items()}
-    sql["lab_alert"] = sql["lab_alert"] + added_columns(text[-1])
+    level = (SQL.parent / "012_lab_level.sql").read_text(encoding="utf-8").split("ALTER TABLE lab_alert")
+    sql["lab_forecast"] += added_columns(level[0])
+    sql["lab_alert"] += added_columns(text[-1]) + added_columns(level[1])
     assert set(sql) == {t.name for t in TABLES}
     t = {x.name: x for x in TABLES}[table]
     assert [(c.name, not c.nullable) for c in t.columns] == sql[table]

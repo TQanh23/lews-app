@@ -90,10 +90,10 @@ def test_ai_raises_the_alert_and_says_so(tmp_path, fake):
     play(c, [2.0, 5.0, 9.0], start=8)
     a, = alerts(c)
     f = scores(c)
-    k = f["p"].index(next(p for p in f["p"] if p is not None and p >= 0.5))
+    k = next(i for i, ps in enumerate(zip(f["p"], f["p_critical"])) if ps[0] is not None and max(ps) >= 0.5)  # m17_8: either model
     assert (a["trigger"], a["packet_seq"], a["p"]) == ("AI", k, f["p"][k]) and a["change_deg"] > 0
     assert f["source"] == ["RULE"] * 6 + ["AI"] * 5 and f["reason"][:6] == ["WARMUP"] * 6 and f["tau"] == 0.5
-    assert fake.asked == list(range(11)) and len(c.phone.out) == 1 and "AI doan" in c.phone.out[0]
+    assert fake.asked == list(range(11)) and len(c.phone.out) == 1 and "AI thay" in c.phone.out[0]
 
 
 def test_duplicate_is_not_asked_again(tmp_path, fake):
