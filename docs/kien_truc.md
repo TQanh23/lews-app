@@ -4,14 +4,14 @@ Bản đồ module của sản phẩm sau khi tách (sys_split2, 18/12/2026, t�
 
 Hai repo:
 
-- **lews-app** (repo này): mã nguồn sản phẩm. `backend/` = gói Python `lews` (các service), cấu hình, migration, gói dữ liệu đầu vào; `frontend/` = gói `lews_ui` (app vận hành Streamlit, cổng 8501).
+- **lews-app** (repo này): mã nguồn sản phẩm. `backend/` = gói Python `lews` (các service), cấu hình, migration, gói dữ liệu đầu vào; `frontend/` = app vận hành React (`src/`, mặc định, cổng 8088) và gói `lews_ui` (app Streamlit cũ, cổng 8501, profile `old-ui`).
 - **lews-system**: kho dev và nghiên cứu. Plan, gate, `artifacts/`, `experiments/` (m11–m16, pwp), app dev 8502 (Mô phỏng + HYDRUS, Điều khiển mô phỏng, các trang nghiên cứu m16_1). Mọi SHA và kết quả gate đã trích trong ĐATN tra ở đó.
 
 Hai cảnh báo tách riêng (m17_5), không bên nào đọc kết quả của bên kia. Khu vực trong tuần: `area` lấy lớp nhạy cảm cao của lsa2_8 và mưa dự báo 7 ngày, ra danh sách huyện cũ có thể sạt (minh họa, chưa kiểm chứng, không gửi tin). Sensor: từng nút tự ra mức theo số đo của nó, nút thật có luật và cảnh báo thử nghiệm riêng.
 
 Đường của sensor: `simulator` dựng nút bằng `lews.iot.simulator` và ghi gói vào `live_packet`; `worker` đọc gói, chạy pipeline IoT → bộ phát hiện → mức của nút, ghi `live_state` và `live_alert`, rồi `notify` gửi tin; app vận hành chỉ đọc các bảng đó.
 
-FE/BE ở đây là tách thư mục và image Docker, không phải tách qua API: app vận hành là Streamlit chạy Python, đọc thẳng PostgreSQL (hoặc SQLite) qua `lews.live.store` và `lews.packs`. Backend không bao giờ import frontend.
+App vận hành mặc định là React (service `web`, http://127.0.0.1:8088), đọc qua `api`. App Streamlit cũ (service `ops`, cổng 8501, chỉ chạy khi bật `docker compose --profile old-ui up -d`) đọc thẳng PostgreSQL (hoặc SQLite) qua `lews.live.store` và `lews.packs`. Backend không bao giờ import frontend.
 
 ## Thư mục
 
@@ -23,7 +23,7 @@ FE/BE ở đây là tách thư mục và image Docker, không phải tách qua A
 | `backend/packs/` | gói đầu vào, bằng byte với lews-system: `m16_1/`, `m16_11/`, `lsa2_8/` (2 raster + manifest), `m14_7/` (manifest model, `selected.json`), `gpm_imerg_csv/` |
 | `backend/results/` | output lúc chạy (SQLite live, log gửi tin, mưa Open-Meteo, model R7), bị gitignore |
 | `backend/tests/` | test backend; `frontend/tests/` | test app vận hành |
-| `backend/Dockerfile`, `Dockerfile.ai`, `frontend/Dockerfile` | ba image: `lews-backend`, `lews-ai`, `lews-frontend` |
+| `backend/Dockerfile`, `Dockerfile.ai`, `frontend/Dockerfile.web`, `frontend/Dockerfile` | bốn image: `lews-backend`, `lews-ai`, `lews-web`, `lews-frontend` (app Streamlit cũ) |
 
 Mã backend không phụ thuộc thư mục làm việc (mọi đường dẫn neo theo `backend/`).
 
@@ -51,13 +51,13 @@ Ngoại lệ đang có nằm trong `KNOWN` của `backend/tests/architecture/tes
 | `fusion` | `node_state` (lớp thời gian, `health_ok`), `sensor_level` (m17_5: NORMAL, WARNING, DANGER, NODE_DEGRADED, không dùng LSA), `spatial_lookup` (lsa2_8). `fuse()` và ma trận 3 × 3 chỉ còn cho pack m16_1, vòng live không gọi nữa | `qc_health` + cờ → mức | worker | `tests/fusion` | 3 |
 | `live` (m16_12, m16_16) | `store` (6 bảng), `clock`, `simulator`, `worker`, `core`, `now`, `rainfeed`, `check`, CLI | `live_run` → `live_packet`, `live_rain` → `live_state`, `live_alert` | simulator, worker, rainfeed | `tests/live`, `frontend/tests` | 3, 6 |
 | `notify` (m16_10) | RAISE, ESCALATE, cooldown; tin Zalo, SMS ≤ 160 ký tự; DryRun, Zalo Bot, SMS Gateway; log không gửi lại | mức → sự kiện → tin | worker | `tests/notify` | 6 |
-| `ai` (m16_14) | R7 (m14_7) thành service FastAPI; `shadow` chấm các nút khác, ghi `ai_score` (OUT_OF_DOMAIN, chỉ chạy song song). m17_7: R7 là dự báo chính của nút `HYD_AI_2025` (dữ liệu trong miền đã học); worker hỏi service mỗi giờ, không trả lời được thì giờ đó dùng WSR | đặc trưng giờ → p, alarm | ai, ai_shadow | `tests/ai` (RF thay thế) | 5, 6 |
+| `ai` (m16_14) | R7 (m14_7) thành service FastAPI; `shadow` chấm các nút khác, ghi `ai_score` (OUT_OF_DOMAIN, chỉ chạy song song). m17_7: R7 là dự báo chính của nút `HYD_AI_2025` (dữ liệu trong miền đã học); worker hỏi service mỗi giờ, không trả lời được thì giờ đó dùng WSR | đặc trưng giờ → p, alarm | ai, ai_shadow (profile `shadow`, mặc định tắt) | `tests/ai` (RF thay thế) | 5, 6 |
 | `api` (m17_1) | API chỉ đọc cho app React: `/api/health`, `/api/status`, `/api/nodes` (`views.py` giữ nguyên ngữ nghĩa của `lews_ui/ops.py`); kết nối CSDL chỉ đọc, chỉ GET, không đọc `ai_score` | `live_*` → JSON | api (8000) | `tests/api`, `frontend/tests/test_g1_api_parity.py` | 6 |
 | `area` (m17_5) | Cảnh báo khu vực trong tuần: ô 0,1° có lớp High của lsa2_8 và mưa 72 h lớn nhất trong 7 ngày tới ≥ 80 mm (mượn từ WSR, chưa kiểm chứng) → huyện cũ. `now`, `serve` (mưa dự báo), `replay --date` (tuần đã qua, để demo). Thiếu mưa thì không kết luận | lsa2_8 + Open-Meteo → `results/m17_5/area_week_*.json` → `/api/area` | area | `tests/area` | 3, 6 |
 | `lab` (m17_2, m17_3, m17_7) | Nút cảm biến thật trong máng của Hoàng Khắc Anh Nhật (PHYSICAL_SENSOR_LAB): nhận gói như `server.js`, chia phiên theo lần bật nguồn, `forecast` (m17_7) dự báo khả năng sạt trong 2 phút tới từ nghiêng, rung và xác suất của AI2; gói nào không tính được thì dùng luật nghiêng ≥ 0,3° trong 20 s; cảnh báo thử nghiệm riêng, giữ tới khi người trực xác nhận (chưa phân biệt chắc đất sắp sạt với rung do tưới); `bridge` đọc từ `server.js`, `replay` phát lại CSV. Không QC m12_1, không mức, không vào `live_alert`; tin SMS/Zalo thử nghiệm mặc định tắt; độ ẩm tương đối. `ai2` (m17_6): AI2 của Anh Nhật, xác suất là đầu vào của `forecast`, lớp của nó chỉ hiện trên trang, cảnh báo không đọc | JSON gói tin → `lab_session`, `lab_packet`, `lab_forecast`, `lab_alert` → JSON | lab (8700), lab_ai2 (8701), lab_bridge; mặc định tắt | `tests/lab` | 3, 6 |
 | `db` (m16_4) | Migration có khoá SHA256, nạp gói m16_1 vào 15 bảng, ERD | gói → PostgreSQL | loader | `tests/db` (cần `LEWS_DB_URL`) | 3, 6 |
 | `packs` | Đọc gói m16_1, m16_11 có kiểm SHA256; parquet hoặc PostgreSQL | file gói → DataFrame | loader, app vận hành | `tests/packs`, `tests/db/test_parity.py` | 6 |
-| `lews_ui` (frontend) | Tổng quan, Theo dõi nút, Thông báo, Giới thiệu; chỉ đọc `live_*` và gói tĩnh | `live_*` → trang | ops (8501) | `frontend/tests` | 6 |
+| `lews_ui` (frontend) | Tổng quan, Theo dõi nút, Thông báo, Giới thiệu; chỉ đọc `live_*` và gói tĩnh | `live_*` → trang | ops (8501, profile `old-ui`, mặc định tắt) | `frontend/tests` | 6 |
 
 ## Đọc hệ thống theo một gói tin
 

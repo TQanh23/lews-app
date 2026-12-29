@@ -1,6 +1,6 @@
 # lews-app: Landslide Early Warning System prototype (Yên Bái)
 
-Source code of the LEWS prototype built for the graduation thesis (ĐATN): `backend/` holds the services (node simulator, IoT ingestion + QC + health, WSR detector, live loop, test notifications, weekly area alert, AI shadow service, PostgreSQL), `frontend/` the operator app (Streamlit).
+Source code of the LEWS prototype built for the graduation thesis (ĐATN): `backend/` holds the services (node simulator, IoT ingestion + QC + health, WSR detector, live loop, test notifications, weekly area alert, AI shadow service, PostgreSQL), `frontend/` the operator app (React; the older Streamlit one is kept beside it).
 
 > **Scope:** experimental prototype on simulated sensor data. It has **not** been field-validated and must not be used as an operational or life-safety warning system. The only hardware is one real node in a lab flume (made by Hoàng Khắc Anh Nhật), shown with its own state and test alert and never given a level. Levels and messages are test notifications to the operator.
 
@@ -24,10 +24,11 @@ backend/
   tests/         pytest (PostgreSQL tests behind the pg marker)
   Dockerfile, Dockerfile.ai
 frontend/
-  lews_ui/       operator app: ops_app.py, ops_views/ (Tổng quan, Theo dõi nút, Thông báo, Giới thiệu), static/
+  src/           operator app (React, default, port 8088)
+  lews_ui/       old Streamlit operator app (port 8501, Docker profile old-ui): ops_app.py, ops_views/ (Tổng quan, Theo dõi nút, Thông báo, Giới thiệu), static/
   .streamlit/    local-only Streamlit config
   tests/
-  Dockerfile
+  Dockerfile, Dockerfile.web
 docs/kien_truc.md   module map, layer rules, reading order (Vietnamese)
 docker-compose.yml
 ```
@@ -46,7 +47,7 @@ cd backend; python -m lews.live up                          # simulator + worker
 cd frontend; streamlit run lews_ui/ops_app.py               # operator app alone
 ```
 
-Docker: copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, then `docker compose up -d --build`. It starts PostgreSQL, `loader`, `simulator`, `rainfeed`, `worker`, `area`, `ai`, `ai_shadow` (image `lews-backend` / `lews-ai`) and `ops` (image `lews-frontend`) on `http://127.0.0.1:8501`. The simulator keeps presets `HYD_AI_2025`, `DEMO_I6` and `NOW_OPENMETEO` running (`LEWS_LIVE_AUTOSTART`; an older `.env` that sets it needs `HYD_AI_2025` added). `HYD_AI_2025` (m17_7, proof of concept) takes its level from the AI model R7 and falls back to the WSR rule when `ai` does not answer. The R7 model file (214 MB) is not in git: copy `results/m14_7/models/R7_s17.joblib` from lews-system to `backend/results/m14_7/models/`, otherwise `ai` answers `/health` with 503 and everything else runs. Notifications are dry-run unless `LEWS_NOTIFY_SEND=1` and `LEWS_LIVE_CHANNEL=sms|zalo` are in `.env` (and `LEWS_LIVE_AUTOSTART_SEND=1` for the autostart runs). PostgreSQL tests run only with `LEWS_DB_URL` set and reload the whole m16_1 pack into that database, so point it at a dev database.
+Docker: copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, then `docker compose up -d --build`. It starts PostgreSQL, `loader`, `simulator`, `rainfeed`, `worker`, `area`, `api`, `ai` (images `lews-backend` / `lews-ai`) and `web`, the operator app (image `lews-web`), on `http://127.0.0.1:8088`. Two services are off by default: the old Streamlit app `ops` (`docker compose --profile old-ui up -d --build`, `http://127.0.0.1:8501`) and the shadow scoring `ai_shadow` (`--profile shadow`). If port 5432 is taken on your machine, set `LEWS_DB_PORT` in `.env`. The simulator keeps presets `HYD_AI_2025`, `DEMO_I6` and `NOW_OPENMETEO` running (`LEWS_LIVE_AUTOSTART`; an older `.env` that sets it needs `HYD_AI_2025` added). `HYD_AI_2025` (m17_7, proof of concept) takes its level from the AI model R7 and falls back to the WSR rule when `ai` does not answer. The R7 model file (214 MB) is not in git: copy `results/m14_7/models/R7_s17.joblib` from lews-system to `backend/results/m14_7/models/`, otherwise `ai` answers `/health` with 503 and everything else runs. Notifications are dry-run unless `LEWS_NOTIFY_SEND=1` and `LEWS_LIVE_CHANNEL=sms|zalo` are in `.env` (and `LEWS_LIVE_AUTOSTART_SEND=1` for the autostart runs). PostgreSQL tests run only with `LEWS_DB_URL` set and reload the whole m16_1 pack into that database, so point it at a dev database.
 
 ## Two separate alerts (m17_5)
 
