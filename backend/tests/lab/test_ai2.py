@@ -1,4 +1,4 @@
-"""m17_6: AI2 of Anh Nhat in shadow. The real model file is not in git, so a small stand-in forest is trained here."""
+"""m17_6: AI2 of Anh Nhat. m17_7: its probabilities feed the forecast (test_forecast.py), its class still raises nothing. The real model file is not in git, so a small stand-in forest is trained here."""
 import contextlib
 import hashlib
 import json
@@ -85,8 +85,8 @@ def running(app):
         t.join()
 
 
-def test_page_endpoint_and_alerts_do_not_depend_on_ai2(model_dir, stub, tmp_path, monkeypatch):
-    """The same packets give the same alerts with AI2 on and off; AI2 itself never raises one."""
+def test_page_endpoint_and_the_class_raises_no_alert(model_dir, stub, tmp_path, monkeypatch):
+    """A Critical of AI2 alone raises no alert (too few packets for the forecast here: the tilt rule decides)."""
     seen = {}
     with running(ai2.create_app(model_dir)) as url:
         for name, u in (("on", url), ("off", "http://127.0.0.1:9")):
@@ -109,13 +109,14 @@ def test_page_endpoint_and_alerts_do_not_depend_on_ai2(model_dir, stub, tmp_path
 def test_ask_passes_on_only_a_complete_answer(monkeypatch):
     """The page reads proba and in_domain by packet: half an answer must count as AI2 off, not break the page."""
     from fastapi import FastAPI
-    good = {"label": ["Normal"], "proba": {"Normal": [0.8], "Warning": [0.2], "Critical": [0.0]}, "in_domain": [False]}
+    good = {"sha256": "x", "label": ["Normal"], "proba": {"Normal": [0.8], "Warning": [0.2], "Critical": [0.0]}, "in_domain": [False]}
     answer = {}
     app = FastAPI()
     app.post("/score")(lambda: answer)
     packet = dict.fromkeys(ai2.COLUMNS.values(), 1.0)
     with running(app) as url:
         for extra, ok in (({}, True), ({"status": "X"}, True), ({"in_domain": []}, False), ({"proba": {}}, False),
+                          ({"proba": {"Normal": [0.8], "Warning": [None], "Critical": [0.0]}}, False),
                           ({"label": ["Other"]}, False)):
             answer.clear()
             answer.update(good | extra)
@@ -124,7 +125,7 @@ def test_ask_passes_on_only_a_complete_answer(monkeypatch):
 
 
 def test_only_the_service_imports_ai2():
-    """The rule, the store and the messages cannot read AI2."""
+    """The rule, the store and the messages cannot read AI2; the forecast gets its probabilities from the service."""
     lab = ai2.REPO / "lews" / "lab"
     users = {p.name for p in lab.glob("*.py") if p.name != "ai2.py" and "import ai2" in p.read_text(encoding="utf-8")}
     assert users == {"service.py", "__main__.py"}

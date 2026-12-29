@@ -6,6 +6,9 @@ Run from the repo root:  python -m lews.db.migrate
 import hashlib
 from pathlib import Path
 
+from sqlalchemy import inspect, text
+from sqlalchemy.schema import CreateColumn
+
 from lews.db.connection import engine as make_engine
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "db" / "migrations"
@@ -15,6 +18,15 @@ COMMENT ON TABLE schema_migrations IS 'File migration đã áp (db/migrations), 
 COMMENT ON COLUMN schema_migrations.version IS 'Tên file migration.';
 COMMENT ON COLUMN schema_migrations.sha256 IS 'SHA256 của file lúc áp; file đổi sau khi áp thì migrate dừng.';
 COMMENT ON COLUMN schema_migrations.applied_at IS 'Thời điểm áp (UTC).'"""
+
+
+def add_missing_columns(eng, table):
+    """SQLite has no migrations: create_all leaves an older file without the columns added since (m17_7)."""
+    with eng.begin() as c:
+        have = {x["name"] for x in inspect(c).get_columns(table.name)}
+        for col in table.columns:
+            if col.name not in have:
+                c.execute(text(f"ALTER TABLE {table.name} ADD COLUMN {CreateColumn(col).compile(eng)}"))
 
 
 def files() -> list:

@@ -5,7 +5,9 @@ POST /api/sensor            201 ok, 200 duplicate, 400 with the reason. JSON of 
                             X-LEWS-Age: seconds since server.js received it (default 0). Every other field is ignored,
                             predictedPorePressureKpa and measurementTime ("TIME_ERROR") included.
 GET /lab-api/health, /lab-api/sessions, /lab-api/sessions/{id}, /lab-api/alerts
-GET /lab-api/sessions/{id}/ai2  m17_6: AI2 of Anh Nhat in shadow, asked for on read (lews.lab.ai2); no alert reads it
+GET /lab-api/sessions/{id}/ai2  m17_6: the class of AI2 of Anh Nhat, asked for on read (lews.lab.ai2); no alert reads it
+m17_7: the main forecast (lews.lab.forecast) decides the alerts, with the probabilities of AI2 among its inputs, asked for
+once per new packet before the packet is stored; without it the tilt rule decides. `forecast: rule` in the config = m17_3.
 POST /lab-api/alerts/{id}/ack   m17_3: the only write of the page
 Run: python -m lews.lab serve (port 8700). No login: publish it only on 127.0.0.1 or inside the lab network.
 """
@@ -18,7 +20,7 @@ from fastapi import BackgroundTasks, Body, FastAPI, Header, HTTPException, Reque
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from lews.lab import ai2, core, message
+from lews.lab import ai2, core, forecast, message
 from lews.lab.store import Store, utc
 
 CONFIG = Path(__file__).resolve().parents[2] / "config" / "lab_node.yaml"
@@ -47,6 +49,14 @@ def create_app(url: str = None, channel=None) -> FastAPI:
     dry, wet = cfg["moisture"]["adc_dry"], cfg["moisture"]["adc_wet"]
     store, channel = Store(url), channel or message.channel()
     store.message_status("INTERRUPTED")
+    if cfg["forecast"] not in ("ai", "rule"):
+        raise ValueError(f"forecast: {cfg['forecast']!r} is not ai or rule ({CONFIG.name})")
+    use_ai, model = cfg["forecast"] == "ai", None
+    if use_ai:
+        try:
+            model = forecast.load()
+        except (OSError, ValueError, KeyError) as e:  # the packets go on, by the tilt rule; the page says why
+            print(f"lab forecast: {type(e).__name__}: {e}", flush=True)
     app = FastAPI(title="LEWS nút thí nghiệm (m17_2)", version="m17_2",
                   description="Thử nghiệm trong máng, nút của Hoàng Khắc Anh Nhật. Không phải cảnh báo chính thức.")
 
@@ -70,17 +80,24 @@ def create_app(url: str = None, channel=None) -> FastAPI:
         if not SOURCE.fullmatch(source):
             return refusal("X-LEWS-Source")
         radio = source == "radio"
+        packet = {"packet_seq": int(d["packetSeq"]), "window_start_ms": int(d["windowStartMillis"]),
+                  "window_end_ms": int(d["windowEndMillis"]), "soil_adc": int(d["soilRawMean"]),
+                  "moisture_node_pct": d["soilMoistureRelativePct"], "acc_g": d["acc_magnitude_mean_g"],
+                  "dynamic_rms_g": d["dynamic_rms_g"], "dynamic_variance": d["dynamic_variance_m_s4"],
+                  "gyro_rms_dps": d["gyro_rms_deg_s"], "tilt_deg": d["tilt_reference_mean_deg"], "received_at": received}
+        score = None
+        if use_ai:
+            if store.has(source, packet, boot_count):
+                return JSONResponse({"status": "duplicate"})
+            answer = ai2.ask([packet]) if model else None  # up to 2 s, so before the transaction
+            score = lambda rows: forecast.score(model, rows, packet["packet_seq"], answer)
         new, alert = store.add(
             {"source": source, "transmission": "RADIO" if radio else "SIMULATED_REPLAY",
-             "provenance": "PHYSICAL_SENSOR_LAB", "node_id": cfg["node_id"]},
-            {"packet_seq": int(d["packetSeq"]), "window_start_ms": int(d["windowStartMillis"]),
-             "window_end_ms": int(d["windowEndMillis"]), "soil_adc": int(d["soilRawMean"]),
-             "moisture_node_pct": d["soilMoistureRelativePct"], "acc_g": d["acc_magnitude_mean_g"],
-             "dynamic_rms_g": d["dynamic_rms_g"], "dynamic_variance": d["dynamic_variance_m_s4"],
-             "gyro_rms_dps": d["gyro_rms_deg_s"], "tilt_deg": d["tilt_reference_mean_deg"], "received_at": received},
-            boot_count, fresh=not radio or age_s <= core.FRESH_S, message="PENDING" if channel and radio else "OFF")
+             "provenance": "PHYSICAL_SENSOR_LAB", "node_id": cfg["node_id"]}, packet, boot_count,
+            fresh=not radio or age_s <= core.FRESH_S, message="PENDING" if channel and radio else "OFF", forecast=score)
         if alert and alert["message_status"] == "PENDING":
-            body = message.text(alert["change_deg"], received.timestamp())
+            at = received.timestamp()
+            body = message.ai_text(at) if alert["trigger"] == "AI" else message.text(alert["change_deg"], at)
             later.add_task(lambda: store.message_status(message.deliver(channel, body), alert["alert_id"]))
         return {"status": "ok"} if new else JSONResponse({"status": "duplicate"})
 
@@ -122,7 +139,11 @@ def create_app(url: str = None, channel=None) -> FastAPI:
                              for a, b, c in core.episodes(tilt, change)],
                 "ts_utc": [ts(t) for t, _ in tilt], "moisture_pct": moisture, "soil_adc": [r["soil_adc"] for r in rows],
                 "tilt_deg": [x for _, x in tilt], "tilt_change": change,
-                "dynamic_rms_g": [r["dynamic_rms_g"] for r in rows]}
+                "dynamic_rms_g": [r["dynamic_rms_g"] for r in rows],
+                "forecast": {"mode": cfg["forecast"], "tau": core.TAU,
+                             **{k: [r[k] for r in rows] for k in ("p", "source", "reason")},
+                             "rule_only": [r["packet_seq"] for r, c in zip(rows, change)
+                                           if r["p"] is not None and r["p"] < core.TAU and c is not None and c >= core.RULE_DEG]}}
 
     @app.get("/lab-api/sessions/{session_id}/ai2")
     def session_ai2(session_id: int):
@@ -139,7 +160,7 @@ def create_app(url: str = None, channel=None) -> FastAPI:
     @app.get("/lab-api/alerts")
     def alerts():
         return [{**{k: a[k] for k in ("alert_id", "session_id", "node_id", "mode", "packet_seq", "change_deg",
-                                      "message_status")},
+                                      "message_status", "trigger", "p")},
                  "ts_utc": iso(a["boot_epoch"] + a["window_end_ms"] / 1000), "raised_at": iso(utc(a["raised_at"]).timestamp()),
                  "acked_at": iso(utc(a["acked_at"]).timestamp()) if a["acked_at"] else None} for a in store.alerts()]
 

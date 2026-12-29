@@ -1,8 +1,9 @@
-"""AI2 of Hoàng Khắc Anh Nhật on the lab node, in shadow (m17_6): class Normal / Warning / Critical per 10 s packet.
+"""AI2 of Hoàng Khắc Anh Nhật on the lab node (m17_6): class Normal / Warning / Critical per 10 s packet.
 
 The model is module 8 of his repo landside (random forest, 7 features, the pore pressure being the output of his AI1,
 saved in the same file). It learned labels that a simulation script assigned by elapsed time, so its class is not a
-warning: nothing here is read by the tilt rule, the alerts or the messages, and nothing is stored.
+warning: no alert or message reads the class. m17_7: its P(Warning) and P(Critical) are two of the seven inputs of the main
+forecast (lews.lab.forecast), stored with the packet; without them that packet is decided by the tilt rule.
 
 serve: python -m lews.lab ai2 (port 8701, image lews-ai: the only process that needs scikit-learn). The lab service asks
 it through `ask`; every failure becomes None and the page says AI2 is off. Model file: LEWS_LAB_AI2_DIR, default
@@ -61,7 +62,7 @@ class Model:
         X = X[self.features]
         P = self.clf.predict_proba(X)
         lo, hi = (np.array([self.man["train_range"][f][i] for f in self.features]) for i in (0, 1))
-        return {"label": [str(c) for c in self.clf.classes_[P.argmax(axis=1)]],
+        return {"sha256": self.man["sha256"], "label": [str(c) for c in self.clf.classes_[P.argmax(axis=1)]],
                 "proba": {str(c): P[:, i].tolist() for i, c in enumerate(self.clf.classes_)},
                 "in_domain": ((X.to_numpy() >= lo) & (X.to_numpy() <= hi)).all(axis=1).tolist()}
 
@@ -103,8 +104,9 @@ def ask(packets: list, url: str = None, timeout: float = 2.0) -> dict | None:
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=timeout) as r:
             out = json.load(r)
         columns = [out["label"], out["in_domain"], *(out["proba"][c] for c in CLASSES)]
-        if any(len(c) != len(rows) for c in columns) or not set(out["label"]) <= set(CLASSES):
+        if any(len(c) != len(rows) for c in columns) or not set(out["label"]) <= set(CLASSES) or \
+                not all(0 <= v <= 1 for c in CLASSES for v in out["proba"][c]):
             return None
-        return {k: out[k] for k in ("label", "proba", "in_domain")}
-    except Exception:  # shadow only: whatever goes wrong, the page of the node must not
+        return {"sha256": out.get("sha256"), **{k: out[k] for k in ("label", "proba", "in_domain")}}
+    except Exception:  # whatever goes wrong here, the packet is stored and the page of the node works
         return None

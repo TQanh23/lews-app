@@ -13,7 +13,6 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import (JSON, BigInteger, Boolean, Column, DateTime, Float, Integer, MetaData, Table, Text,
                         create_engine, event, func, insert, select, text, update)
-from sqlalchemy.schema import CreateColumn
 
 REPO = Path(__file__).resolve().parents[2]
 ENV_URL = "LEWS_LIVE_DB_URL"
@@ -117,11 +116,9 @@ class Store:
     def ensure_schema(self):
         """SQLite: create the tables. PostgreSQL: apply pending migrations (005_live.sql among them)."""
         if self.sqlite:
+            from lews.db.migrate import add_missing_columns
             MD.create_all(self.engine)
-            with self.engine.begin() as c:  # a file written before m17_7: what migration 010 does on PostgreSQL
-                have = {r[1] for r in c.execute(text("PRAGMA table_info(live_state)"))}
-                for col in (LIVE_STATE.c[k] for k in AI_COLS if k not in have):
-                    c.execute(text(f"ALTER TABLE live_state ADD COLUMN {CreateColumn(col).compile(self.engine)}"))
+            add_missing_columns(self.engine, LIVE_STATE)  # a file written before m17_7 (migration 010)
         else:
             from lews.db.migrate import migrate
             migrate(self.engine)
