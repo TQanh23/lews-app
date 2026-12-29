@@ -8,6 +8,7 @@ GET /lab-api/health, /lab-api/sessions, /lab-api/sessions/{id}, /lab-api/alerts
 GET /lab-api/sessions/{id}/ai2  m17_6: the class of AI2 of Anh Nhat, asked for on read (lews.lab.ai2); no alert reads it
 m17_7: the main forecast (lews.lab.forecast) decides the alerts, with the probabilities of AI2 among its inputs, asked for
 once per new packet before the packet is stored; without it the tilt rule decides. `forecast: rule` in the config = m17_3.
+m17_8: every packet has a level, NORMAL, WARNING or CRITICAL (core.levels), of this node only; the class of AI2 is not it.
 POST /lab-api/alerts/{id}/ack   m17_3: the only write of the page
 Run: python -m lews.lab serve (port 8700). No login: publish it only on 127.0.0.1 or inside the lab network.
 """
@@ -44,19 +45,23 @@ def parse_received(v) -> datetime | None:
         return None
 
 
+def coefficients(load) -> dict | None:
+    try:
+        return load()
+    except (OSError, ValueError, KeyError) as e:  # the packets go on without this model; the page says what is missing
+        print(f"lab forecast: {type(e).__name__}: {e}", flush=True)
+
+
 def create_app(url: str = None, channel=None) -> FastAPI:
     cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     dry, wet = cfg["moisture"]["adc_dry"], cfg["moisture"]["adc_wet"]
     store, channel = Store(url), channel or message.channel()
-    store.message_status("INTERRUPTED")
+    for column in ("message_status", "critical_message_status"):
+        store.message_status("INTERRUPTED", column=column)
     if cfg["forecast"] not in ("ai", "rule"):
         raise ValueError(f"forecast: {cfg['forecast']!r} is not ai or rule ({CONFIG.name})")
-    use_ai, model = cfg["forecast"] == "ai", None
-    if use_ai:
-        try:
-            model = forecast.load()
-        except (OSError, ValueError, KeyError) as e:  # the packets go on, by the tilt rule; the page says why
-            print(f"lab forecast: {type(e).__name__}: {e}", flush=True)
+    use_ai = cfg["forecast"] == "ai"
+    model, critical = (coefficients(f) if use_ai else None for f in (forecast.load, forecast.load_critical))
     app = FastAPI(title="LEWS nút thí nghiệm (m17_2)", version="m17_2",
                   description="Thử nghiệm trong máng, nút của Hoàng Khắc Anh Nhật. Không phải cảnh báo chính thức.")
 
@@ -90,15 +95,18 @@ def create_app(url: str = None, channel=None) -> FastAPI:
             if store.has(source, packet, boot_count):
                 return JSONResponse({"status": "duplicate"})
             answer = ai2.ask([packet]) if model else None  # up to 2 s, so before the transaction
-            score = lambda rows: forecast.score(model, rows, packet["packet_seq"], answer)
+            score = lambda rows: forecast.score(model, rows, packet["packet_seq"], answer, critical)
         new, alert = store.add(
             {"source": source, "transmission": "RADIO" if radio else "SIMULATED_REPLAY",
              "provenance": "PHYSICAL_SENSOR_LAB", "node_id": cfg["node_id"]}, packet, boot_count,
             fresh=not radio or age_s <= core.FRESH_S, message="PENDING" if channel and radio else "OFF", forecast=score)
-        if alert and alert["message_status"] == "PENDING":
-            at = received.timestamp()
-            body = message.ai_text(at) if alert["trigger"] == "AI" else message.text(alert["change_deg"], at)
-            later.add_task(lambda: store.message_status(message.deliver(channel, body), alert["alert_id"]))
+        if alert:  # raised, or just taken to Critical: one message for this step
+            at, up = received.timestamp(), alert["level"] == "CRITICAL"
+            column = "critical_message_status" if up else "message_status"
+            body = (message.critical_text(at) if up else message.ai_text(at) if alert["trigger"] == "AI"
+                    else message.text(alert["change_deg"], at))
+            if alert[column] == "PENDING":
+                later.add_task(lambda: store.message_status(message.deliver(channel, body), alert["alert_id"], column))
         return {"status": "ok"} if new else JSONResponse({"status": "duplicate"})
 
     def info(s: dict) -> dict:
@@ -126,6 +134,7 @@ def create_app(url: str = None, channel=None) -> FastAPI:
         ts = lambda ms: iso(s["boot_epoch"] + ms / 1000)
         tilt = [(r["window_end_ms"], r["tilt_deg"]) for r in rows]
         change = core.tilt_change(tilt)
+        level = core.levels(change, *([r[k] for r in rows] for k in ("p", "p_critical")))
         moisture = [core.moisture_pct(r["soil_adc"], dry, wet) for r in rows]
         seq = [r["packet_seq"] for r in rows]
         seq_at = {r["window_end_ms"]: r["packet_seq"] for r in rows}
@@ -138,10 +147,11 @@ def create_app(url: str = None, channel=None) -> FastAPI:
                 "episodes": [{"packet_seq": seq_at[a], "start_utc": ts(a), "end_utc": ts(b), "max_change_deg": c}
                              for a, b, c in core.episodes(tilt, change)],
                 "ts_utc": [ts(t) for t, _ in tilt], "packet_seq": seq, "moisture_pct": moisture, "soil_adc": [r["soil_adc"] for r in rows],
-                "tilt_deg": [x for _, x in tilt], "tilt_change": change,
+                "tilt_deg": [x for _, x in tilt], "tilt_change": change, "level": [core.LEVELS[x] for x in level],
                 "dynamic_rms_g": [r["dynamic_rms_g"] for r in rows],
                 "forecast": {"mode": cfg["forecast"], "tau": core.TAU,
-                             **{k: [r[k] for r in rows] for k in ("p", "source", "reason")},
+                             **{k: [r[k] for r in rows] for k in ("p", "p_critical", "source", "reason")},
+                             "critical_available": rows[-1]["p_critical"] is not None,  # of the newest packet
                              "rule_only": [r["packet_seq"] for r, c in zip(rows, change)
                                            if r["p"] is not None and r["p"] < core.TAU and c is not None and c >= core.RULE_DEG]}}
 
@@ -160,7 +170,10 @@ def create_app(url: str = None, channel=None) -> FastAPI:
     @app.get("/lab-api/alerts")
     def alerts():
         return [{**{k: a[k] for k in ("alert_id", "session_id", "node_id", "mode", "packet_seq", "change_deg",
-                                      "message_status", "trigger", "p")},
+                                      "message_status", "trigger", "p", "level", "critical_packet_seq", "critical_p",
+                                      "critical_message_status")},
+                 "critical_ts_utc": iso(a["boot_epoch"] + a["critical_window_end_ms"] / 1000) if a["critical_at"] else None,
+                 "critical_at": iso(utc(a["critical_at"]).timestamp()) if a["critical_at"] else None,
                  "ts_utc": iso(a["boot_epoch"] + a["window_end_ms"] / 1000), "raised_at": iso(utc(a["raised_at"]).timestamp()),
                  "acked_at": iso(utc(a["acked_at"]).timestamp()) if a["acked_at"] else None} for a in store.alerts()]
 
