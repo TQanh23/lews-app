@@ -297,6 +297,36 @@ describe("Ba mức (m17_8)", () => {
     expect(screen.getByText("Mức ở lần đo cuối là Critical, không phải mức hiện tại")).toBeInTheDocument()
   })
 
+  // the soil slid and lies still: the newest packet is Normal while the sensor is still off its start (replay of run6)
+  it.each([["/nut-that", LAB.pastNote], ["/thong-bao", LAB.pastNote], ["/", "đo trực tiếp"]])("%s: back at Normal it says how high the session went and when", async (path, note) => {
+    const ts_utc = ["2026-12-23T02:00:00.000Z", "2026-12-23T02:00:10.000Z", "2026-12-23T02:00:20.000Z", "2026-12-23T02:00:30.000Z"]
+    show({ ts_utc, level: ["WARNING", "CRITICAL", "CRITICAL", "NORMAL"] }, [{ ...ALERT, ...up, acked_at: "2026-12-24T07:46:00.000Z" }], path)
+    const text = await screen.findByText(/Phiên này đã lên Critical lúc 09:00:10/)
+    expect(text).toHaveTextContent(note)
+    expect(document.body).toHaveTextContent("Chưa thấy dấu hiệu mới")
+    expect(document.body).not.toHaveTextContent(/an toàn|không dịch chuyển thêm/)
+  })
+
+  it.each([["/nut-that", ["NORMAL", "NORMAL"]], ["/thong-bao", ["NORMAL", "NORMAL"]], ["/", ["NORMAL", "NORMAL"]], ["/nut-that", ["CRITICAL", "NORMAL"]]] as const)(
+    "%s %s: Normal while the tilt rule is on does not say that there is no sign", async (path, level) => {
+      show({ state: "MOVING", level: [...level] }, [], path)
+      expect(await screen.findByText(new RegExp(LAB.normalBut.moving))).toBeInTheDocument()
+      expect(document.body).not.toHaveTextContent(LAB.levels.NORMAL.meaning)
+      expect(screen.queryAllByText(/Phiên này đã lên Critical/)).toHaveLength(level[0] === "CRITICAL" ? 1 : 0)
+    })
+
+  it("Warning while the tilt rule is on keeps its own meaning", async () => {
+    show({ state: "MOVING", level: ["NORMAL", "WARNING"] })
+    expect(await screen.findByText(LAB.levels.WARNING.meaning)).toBeInTheDocument()
+    expect(screen.getByText(LAB.states.MOVING.label)).toBeInTheDocument()
+  })
+
+  it("says nothing about earlier packets when the newest one is at the highest level", async () => {
+    show({ level: ["WARNING", "CRITICAL"] })
+    expect(await screen.findByRole("status")).toHaveTextContent("Critical")
+    expect(screen.queryByText(/Phiên này đã lên/)).not.toBeInTheDocument()
+  })
+
   it("the band has one cell per packet at its time, with the counts in words", async () => {
     show({ level: ["NORMAL", "CRITICAL"] })
     const cells = (await screen.findByRole("img", { name: LAB.levelBand })).children
@@ -316,13 +346,13 @@ describe("Ba mức (m17_8)", () => {
     const bar = await screen.findByRole("alert")
     expect(bar).toHaveTextContent("CriticalCảnh báo thử nghiệm: AI đoán đất trong máng có thể sạt trong 2 phút tới, lúc 14:44:58. Lên Critical lúc 14:45:18: đất đã dịch nhiều.")
     expect(bar.firstElementChild).toHaveStyle({ background: LAB.levels.CRITICAL.color })
-    expect(screen.getByRole("table", { name: SENSOR.labAlerts })).toHaveTextContent("14:44:58Critical24/12/2026 14:45:18AI0,52trực tiếp–đã gửi, Critical: đã gửi")
+    expect(await screen.findByRole("table", { name: SENSOR.labAlerts })).toHaveTextContent("14:44:58Critical24/12/2026 14:45:18AI0,52trực tiếp–đã gửi, Critical: đã gửi")
   })
 
   it("an alert raised at Critical does not claim that the forecast raised it", async () => {
     show({}, [{ ...ALERT, ...up, critical_packet_seq: ALERT.packet_seq, trigger: "AI", p: 0.2 }])
     expect(await screen.findByRole("alert")).toHaveTextContent("CriticalCảnh báo thử nghiệm: đất trong máng đã dịch nhiều, lúc 14:44:58.Xác nhận")
-    expect(screen.getByRole("table", { name: SENSOR.labAlerts })).toHaveTextContent(/trực tiếp–đã gửi$/)
+    expect(await screen.findByRole("table", { name: SENSOR.labAlerts })).toHaveTextContent(/trực tiếp–đã gửi$/)
   })
 
   it("an alert of before m17_8 is a Warning", async () => {

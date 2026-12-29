@@ -1,4 +1,4 @@
-import type { LabAlert, LabSession, LabSessionDetail } from "@/api/lab"
+import type { LabAlert, LabLevel, LabSession, LabSessionDetail } from "@/api/lab"
 import { fmt } from "./format"
 import { LAB } from "./labels"
 import { vn, vnClock } from "./time"
@@ -11,12 +11,23 @@ export const labState = (s: LabSessionDetail) =>
   s.transmission === "SIMULATED_REPLAY" && s.state === "OFFLINE" ? LAB.states.REPLAYED : LAB.states[s.state]
 
 /** m17_8: the level of the newest packet, or the state alone once no packet arrives: an old level is not the current one. */
-export function labNow(s: LabSessionDetail): { color: string; label: string; note: string; state?: string } {
-  const level = LAB.levels[s.level[s.level.length - 1]]
+export function labNow(s: LabSessionDetail): { color: string; label: string; note: string; state?: string; past?: string } {
+  const last = s.level[s.level.length - 1]
+  const level = LAB.levels[last]
   const state = labState(s)
-  return s.state === "OFFLINE"
-    ? { color: state.color, label: state.label, note: LAB.lastLevel(level.name) }
-    : { color: level.color, label: level.name, note: level.meaning, state: state.label }
+  const past = higherBefore(s)
+  if (s.state === "OFFLINE") return { color: state.color, label: state.label, note: LAB.lastLevel(level.name), past }
+  const but = last !== "NORMAL" ? undefined : s.state === "MOVING" ? LAB.normalBut.moving : past && LAB.normalBut.past
+  return { color: but ? LAB.normalBut.color : level.color, label: level.name, note: but ?? level.meaning, state: state.label, past }
+}
+
+const ORDER: LabLevel[] = ["NORMAL", "WARNING", "CRITICAL"]
+
+/** The highest level of the session and when it was first reached, when the newest packet is below it: after a slide the
+ *  soil lies still and the level goes back to Normal. Acknowledging the alert does not remove this. */
+function higherBefore({ level, ts_utc }: LabSessionDetail): string | undefined {
+  const top = ORDER[Math.max(...level.map((x) => ORDER.indexOf(x)))]
+  return top === level[level.length - 1] ? undefined : LAB.past(LAB.levels[top].name, vnClock(ts_utc[level.indexOf(top)]))
 }
 
 /** Why the newest packet could not be Critical, or null when it could. */
