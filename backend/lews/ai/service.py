@@ -3,7 +3,8 @@
 GET /health  200 {status OK, model, sha256, tau} or 503 {status MODEL_MISSING | MODEL_INVALID, error}
 GET /model   the model card (manifest, SHA256, 21 features, tau, training domain, limit); 503 without a model
 POST /predict {"source": str, "rows": [{21 features: number or null}]} -> p, alarm (p >= tau), model, sha256, domain
-              (OUT_OF_DOMAIN unless source is the m14_7 HYDRUS/IMERG node), role SHADOW, output_type MODEL_OUTPUT.
+              (OUT_OF_DOMAIN unless source is the m14_7 HYDRUS/IMERG node), output_type MODEL_OUTPUT. The caller decides
+              what p is for by the domain (m17_7): the worker leads with it inside, ai_shadow only stores it outside.
 Run: python -m lews.ai serve (uvicorn, port 8600). The service never writes anything: callers store the scores.
 """
 import math
@@ -30,8 +31,8 @@ class PredictIn(BaseModel):
 def create_app(loader=None) -> FastAPI:
     """loader: () -> model.Bundle (default model.load with the LEWS_AI_* paths). A failing loader leaves the service
     up with /health 503, so a missing model never stops the container (and never touches the warning chain)."""
-    app = FastAPI(title="LEWS AI service · R7 chạy song song (m16_14)", version=VERSION,
-                  description="Prototype thử nghiệm. R7 không dùng cho mức hay thông báo; WSR là luật quyết định.")
+    app = FastAPI(title="LEWS AI service · R7 (m16_14, m17_7)", version=VERSION,
+                  description=f"Prototype thử nghiệm. {mdl.LIMIT}")
     state = {"bundle": None, "error": None, "status": "MODEL_MISSING", "loaded_s": None}
     t = time.perf_counter()
     try:
@@ -56,7 +57,7 @@ def create_app(loader=None) -> FastAPI:
             return JSONResponse({"status": state["status"], "error": state["error"], "version": VERSION},
                                 status_code=503)
         return {"status": "OK", "model": b.card()["model"], "model_sha256": b.model_sha256, "tau": b.tau,
-                "role": "SHADOW", "version": VERSION, "loaded_s": state["loaded_s"]}
+                "version": VERSION, "loaded_s": state["loaded_s"]}
 
     @app.get("/model")
     def model_card():
@@ -77,7 +78,7 @@ def create_app(loader=None) -> FastAPI:
             raise HTTPException(500, detail="model returned p outside [0, 1]")
         return {"p": [float(x) for x in p], "alarm": [bool(x >= b.tau) for x in p], "tau": b.tau,
                 "model": b.card()["model"], "model_sha256": b.model_sha256, "manifest_sha256": b.manifest_sha256,
-                "domain": mdl.domain_of(body.source), "role": "SHADOW", "output_type": "MODEL_OUTPUT",
+                "domain": mdl.domain_of(body.source), "output_type": "MODEL_OUTPUT",
                 "n": len(p)}
 
     return app

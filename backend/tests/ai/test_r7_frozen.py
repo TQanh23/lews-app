@@ -61,6 +61,6 @@ def test_service_health_and_predict(bundle, frozen):
     r = c.post("/predict", json=body)
     assert r.status_code == 200
     out = r.json()
-    assert out["domain"] == model.DOMAIN_OUT and out["role"] == "SHADOW" and out["output_type"] == "MODEL_OUTPUT"
+    assert out["domain"] == model.DOMAIN_OUT and out["output_type"] == "MODEL_OUTPUT"
     assert len(out["p"]) == len(out["alarm"]) == len(rows)
     assert np.abs(np.array(out["p"]) - frozen["p_frozen"].head(200).to_numpy()).max() <= META["tolerance_abs_p"]

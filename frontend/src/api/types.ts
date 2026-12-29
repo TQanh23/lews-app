@@ -418,6 +418,15 @@ export interface components {
         };
         /** NodeState */
         NodeState: {
+            /** Ai Alarm */
+            ai_alarm: boolean | null;
+            /** Ai P */
+            ai_p: number | null;
+            /**
+             * Forecast Source
+             * @enum {string}
+             */
+            forecast_source: "AI" | "WSR_FALLBACK" | "WSR";
             /** Health 60 */
             health_60: string;
             /** Health Ok */
@@ -482,8 +491,14 @@ export interface components {
          * @description Columns of live_state for the node chart (one list per column, same length), newest run of the node.
          */
         States: {
+            /** Ai Alarm */
+            ai_alarm: (boolean | null)[];
+            /** Ai P */
+            ai_p: (number | null)[];
             /** Days */
             days: number;
+            /** Forecast Source */
+            forecast_source: ("AI" | "WSR_FALLBACK" | "WSR")[];
             /** Level */
             level: ("NORMAL" | "ADVISORY" | "WATCH" | "WARNING" | "DANGER" | "NODE_DEGRADED" | "SPATIAL_UNKNOWN")[];
             /** Node Id */

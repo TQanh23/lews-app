@@ -103,6 +103,9 @@ const NODES: Node[] = [
       health_ok: true,
       health_60: "VALID",
       health_tilt: "VALID",
+      ai_p: null,
+      ai_alarm: null,
+      forecast_source: "WSR",
     },
   },
 ]

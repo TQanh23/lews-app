@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 Level = Literal["NORMAL", "ADVISORY", "WATCH", "WARNING", "DANGER", "NODE_DEGRADED", "SPATIAL_UNKNOWN"]
+Forecast = Literal["AI", "WSR_FALLBACK", "WSR"]  # m17_7: what decided WARNING; WSR = the node does not use the AI
 RunStatus = Literal["REQUESTED", "RUNNING", "FINISHED", "STOPPED", "FAILED"]
 
 
@@ -53,6 +54,9 @@ class NodeState(BaseModel):
     health_ok: bool
     health_60: str
     health_tilt: str
+    ai_p: float | None  # R7 score, not a landslide probability; None unless forecast_source is AI
+    ai_alarm: bool | None
+    forecast_source: Forecast
 
 
 class LastAlert(BaseModel):
@@ -94,6 +98,9 @@ class States(BaseModel):
     rain_72h: list[float | None]
     value_tilt: list[float | None]
     wsr_alarm: list[bool]
+    ai_p: list[float | None]
+    ai_alarm: list[bool | None]
+    forecast_source: list[Forecast]
     level: list[Level]
 
 

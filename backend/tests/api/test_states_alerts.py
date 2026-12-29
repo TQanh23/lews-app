@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from lews.api.app import create_app
 
-STATE_COLS = ["ts_utc", "value_60", "rain_10min", "rain_72h", "value_tilt", "wsr_alarm", "level"]
+STATE_COLS = ["ts_utc", "value_60", "rain_10min", "rain_72h", "value_tilt", "wsr_alarm", "level", "ai_p"]
 FLOAT_COLS = ("value_60", "rain_10min", "rain_72h", "value_tilt")
 FORBIDDEN_ALERT_KEYS = {"deliveries", "mode", "decision"}
 
@@ -39,6 +39,7 @@ def test_states_default_and_60d(filled):
         assert [t.replace("Z", "+00:00") for t in body["ts_utc"]] == [t.isoformat() for t in df["ts_utc"]]
         assert body["wsr_alarm"] == [bool(v) for v in df["wsr_alarm"]]
         assert body["level"] == df["level"].tolist()
+        assert set(body["forecast_source"]) == {"WSR"} and set(body["ai_alarm"]) == {None}  # m17_7: not the AI node
         for col in FLOAT_COLS:
             assert len(body[col]) == len(df)
             assert all((v is None) == bool(pd.isna(w)) for v, w in zip(body[col], df[col]))
@@ -202,3 +203,15 @@ def test_alerts_latest_and_earlier_runs(empty):
     assert [k for k in every if k in latest] == latest  # same order as the full feed
     assert latest_pages[0]["facets"]["nodes"] == ["A", "B"]
     assert {r for r, _ in _walk_alerts(c, runs="latest", node_id="A")[1]} == {4}
+
+
+def test_ai_node_forecast(ai_node):
+    """m17_7: score, alarm and what decided each bin; the node has no place on the map."""
+    c = client(ai_node[0])
+    b = c.get("/api/nodes/HYD_AI_2025/states").json()
+    src = b["forecast_source"]
+    assert len(src) == 7 * 144 and set(src) == {"AI", "WSR_FALLBACK"}
+    assert all((p, a) == ((0.5, True) if s == "AI" else (None, None))
+               for p, a, s in zip(b["ai_p"], b["ai_alarm"], src))
+    n = c.get("/api/nodes").json()[0]
+    assert (n["site"], n["spatial_class"], n["state"]["forecast_source"], n["state"]["ai_p"]) == (None, None, "WSR_FALLBACK", None)

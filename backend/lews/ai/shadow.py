@@ -6,6 +6,7 @@ hour (lews.ai.features), POST the unscored hours to the service and insert one a
 6k..6k+5 from t0, scored once bin 6k+5 is emitted; while the service is down the hours wait and are scored when it is
 back (scored_wall says when). Reads live_run, live_packet, live_rain; writes only ai_score and its live_service
 heartbeat. The worker never reads ai_score: WSR, levels and notifications do not depend on this process (gate G4).
+Runs with rule "ai" (m17_7) are skipped: there the worker itself asks the service and R7 is not in shadow.
 The live node is outside R7's training domain: every row is OUT_OF_DOMAIN, role SHADOW.
 """
 import time
@@ -16,13 +17,11 @@ from sqlalchemy import (BigInteger, Boolean, Column, DateTime, Float, Integer, M
                         select)
 
 from lews.ai.client import AIUnavailable, Client
-from lews.ai.features import BPH, features_from_bins
-from lews.iot.ingestion.payload_v2 import decode_payload_v2
+from lews.ai.features import BPH, features_from_bins, raw_moisture
 from lews.live.store import now, utc
 
 SERVICE = "ai_shadow"
 LIVE_SOURCE = "m13_1_reservoir_live"  # the live node: m13_1 simulate_node, not the m14_7 HYDRUS node
-CHANNELS = ("soil_moisture_20cm", "soil_moisture_40cm", "soil_moisture_60cm")
 SCORED_STATUSES = ("RUNNING", "FINISHED", "STOPPED")
 MAX_ROWS = 5000
 
@@ -64,12 +63,8 @@ def n_scored(store, run_id: int) -> int:
 
 def node_bins(store, run: dict, n_bins: int) -> tuple:
     """(X (n_bins, 3) raw decoded 20/40/60 cm, NaN where no packet; rain per bin, NaN where none)."""
-    X = np.full((n_bins, 3), np.nan)
     pk = store.packets(run["run_id"])
-    pk = pk[pk["bin"] < n_bins]
-    for b, h in zip(pk["bin"].to_numpy(int), pk["payload_hex"]):
-        d = decode_payload_v2(bytes.fromhex(h))
-        X[b] = [d[c] for c in CHANNELS]
+    X = raw_moisture(pk["bin"].to_numpy(int), pk["payload_hex"], n_bins)
     rain = np.full(n_bins, np.nan)
     rn = store.rain(run["run_id"])
     rn = rn[rn["bin"] < n_bins]
@@ -111,7 +106,7 @@ class Shadow:
             rows = [{"run_id": int(run["run_id"]), "hour_k": int(k), "bin": BPH * int(k) + BPH - 1,
                      "ts_utc": (t0 + pd.Timedelta(minutes=10 * (BPH * int(k) + BPH - 1))).to_pydatetime(),
                      "p": float(p), "alarm": bool(a), "tau": float(r["tau"]), "model": r["model"],
-                     "model_sha256": r["model_sha256"], "domain": r["domain"], "role": r["role"],
+                     "model_sha256": r["model_sha256"], "domain": r["domain"], "role": "SHADOW",
                      "output_type": r["output_type"], "scored_wall": w} for k, p, a in zip(ks, r["p"], r["alarm"])]
             with self.store.engine.begin() as c:
                 c.execute(insert(AI_SCORE), rows)
@@ -121,6 +116,8 @@ class Shadow:
     def step(self, wall=None) -> dict:
         out = {}
         for run in self.store.runs(statuses=SCORED_STATUSES, limit=50):
+            if run["params"].get("rule") == "ai":
+                continue
             try:
                 out[run["run_id"]] = self.run_step(run, wall)
             except Exception as e:  # noqa: BLE001 - one bad run must not stop the others (or anything else)

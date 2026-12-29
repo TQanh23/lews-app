@@ -1,0 +1,16 @@
+{
+ "file": "ai_node.parquet",
+ "sha256": "211c5d20b5fa44efb91c3ed2cc3b164bcc7076ea60c05788f7c6ee0dcbdc92c2",
+ "rows": 8640,
+ "lost_bins": 390,
+ "node_id": "HYD_AI_2025",
+ "built_by": "lews-system experiments/live/m17_7/m17_7_build_ai_node.py",
+ "source": {
+  "path": "lews-system artifacts/results/m16_7/m16_7_series.parquet",
+  "sha256": "cd3b1c287351d7a361a8137185ca3978a46593235909216a00700403f9cfebdc",
+  "run": "TT_ROSETTA3_Ks1_B2p_150_ET0_2025, k = 0 (m14_7 CONFIRM), 2025-08-15 .. 2025-10-13 UTC"
+ },
+ "provenance": "SIMULATED_SENSOR",
+ "rain_provenance": "HISTORICAL_REMOTE_SENSING",
+ "note": "Cảm biến ảo HYDRUS-1D, mưa IMERG x GPM. HYDRUS không sinh góc nghiêng: kênh tilt là nhiễu đứng yên quanh 0 (rng 66007)."
+}

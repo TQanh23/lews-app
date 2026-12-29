@@ -15,6 +15,9 @@ WARNING_CONFIG = REPO / "config" / "warning_config.yaml"
 NOT_OFFICIAL_VI = "Dữ liệu mô phỏng, không phải cảnh báo chính thức."
 NOT_OFFICIAL_SMS = "Du lieu mo phong, khong phai canh bao chinh thuc."
 SMS_MAX = 160
+# m17_7: what raised WARNING at a node whose main forecast is the AI (live_state.forecast_source); other nodes say nothing
+FORECAST_VI = {"AI": " Dự báo bằng AI.", "WSR_FALLBACK": " Dự báo bằng luật dự phòng, AI không trả lời."}
+FORECAST_SMS = {"AI": " Du bao bang AI.", "WSR_FALLBACK": " Du bao bang luat du phong."}
 # GSM 03.38 basic set (without the escape) and the extension characters that cost two units
 _GSM_BASIC = set("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZ"
                  "ÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà")
@@ -53,6 +56,11 @@ def local_time(ts, offset_h: float = 7) -> pd.Timestamp:
     return (ts + pd.Timedelta(hours=offset_h)).tz_localize(None)
 
 
+def forecast(ev: dict, texts: dict) -> str:
+    """DANGER comes from the tilt and NODE_DEGRADED from the sensors, so only WARNING names its forecast."""
+    return texts.get(ev.get("forecast_source"), "") if ev["level"] == "WARNING" else ""
+
+
 def zalo_text(ev: dict, prefix: str = "[THU NGHIEM]", offset_h: float = 7, names: dict = None) -> str:
     """Vietnamese text of one event (a row of events.alert_events as a dict)."""
     names = names or level_names()
@@ -66,7 +74,7 @@ def zalo_text(ev: dict, prefix: str = "[THU NGHIEM]", offset_h: float = 7, names
         verb = "tăng tiếp lên" if ev["kind"] == "ESCALATE" else "lên"
         lv = ev["level"]
         body = f"{where} {verb} mức {lv} ({names.get(lv, lv)}) lúc {t} giờ VN, trước đó {prev}."
-    return f"{prefix} LEWS: {body}{scen} Xem dashboard. {NOT_OFFICIAL_VI}"
+    return f"{prefix} LEWS: {body}{forecast(ev, FORECAST_VI)}{scen} Xem dashboard. {NOT_OFFICIAL_VI}"
 
 
 def sms_text(ev: dict, prefix: str = "[THU NGHIEM]", offset_h: float = 7) -> str:
@@ -74,7 +82,7 @@ def sms_text(ev: dict, prefix: str = "[THU NGHIEM]", offset_h: float = 7) -> str
     t = local_time(ev["timestamp"], offset_h).strftime("%d/%m/%y %H:%M")
     what = "NODE_DEGRADED" if ev["kind"] == "DEGRADED" else ("len tiep " if ev["kind"] == "ESCALATE" else "len ") + ev["level"]
     where = " ".join(x for x in (ev.get("scenario"), "nut " + str(ev["node_id"]), ev.get("site_id")) if x)
-    tail = f" {what} {t} gio VN. {NOT_OFFICIAL_SMS}"
+    tail = f" {what} {t} gio VN.{forecast(ev, FORECAST_SMS)} {NOT_OFFICIAL_SMS}"
     head = strip_diacritics(f"{prefix} LEWS {where}")
     tail = strip_diacritics(tail)
     room = SMS_MAX - gsm7_length(tail)

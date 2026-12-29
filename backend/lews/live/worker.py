@@ -1,4 +1,4 @@
-"""worker service of the m16_12 live loop: packets -> QC/health -> WSR -> level -> notification (plan section 1).
+"""worker service of the m16_12 live loop: packets -> QC/health -> WSR (or R7, m17_7) -> level -> notification (plan section 1).
 
 Every tick, for each run not finished by the worker: read every packet and rain bin received so far, run the whole
 prefix through core.process (run_pipeline, node_temporal_states, sensor_level; about 0.2-0.8 s for 7-60 days) and insert
@@ -8,20 +8,25 @@ Then events.alert_events (m16_10 rules, config/notify_config.yaml) on every leve
 in live_alert first (PENDING) and then sent, so a worker stopped while sending never sends it again (at most once).
 Events inside the backfill are stored as BACKFILL and not sent. Real sending needs LEWS_NOTIFY_SEND=1, the --send
 flag and the run's send_requested; otherwise a dry-run with the same text. Test notifications to the operator only.
+m17_7: a run with rule "ai" takes WARNING from R7 (hourly()); an hour the AI service cannot answer is decided by WSR.
 """
 import time
 
 import numpy as np
 import pandas as pd
 
+from lews.ai.client import DOMAIN_IN, IN_DOMAIN_SOURCE, Client
+from lews.ai.features import BPH, features_from_bins, raw_moisture
+from lews.engine.reservoir import AI, AI_FALLBACK
 from lews.live import core
-from lews.live.store import STATE_BOOLS, STATE_FLOATS, now, utc
+from lews.live.store import AI_COLS, STATE_BOOLS, STATE_FLOATS, _py, now, utc
 from lews.notify import events as evm
 from lews.notify import notifier as nt
 
 SERVICE = "worker"
 CHANNEL_ENV = "LEWS_LIVE_CHANNEL"
 SEND_LOG = "results/m16_12/m16_12_send_log.jsonl"
+AI_TIMEOUT_S = 2  # m17_7 plan section 3
 
 
 def scenario_label(run_id) -> str:
@@ -41,7 +46,7 @@ def _status(records: list) -> str:
 
 class Worker:
     def __init__(self, store, channel: str = None, send_flag: bool = False, env: dict = None, log_path=None,
-                 log=print, echo: bool = False):
+                 log=print, echo: bool = False, ai=None):
         self.store = store
         self.env = env if env is not None else nt.load_env()
         self.cfg = nt.load_config()
@@ -51,6 +56,8 @@ class Worker:
         self.notifiers = {}
         self.log = log
         self.echo = echo
+        self.ai = ai or Client(timeout=AI_TIMEOUT_S)
+        self.ai_error = None
         self.started = False
 
     # ------------------------------------------------------------------ notifications
@@ -79,6 +86,7 @@ class Worker:
         ev = evm.alert_events(lv, self.cfg["min_level"], self.cfg["cooldown_h"], self.cfg["notify_degraded"])
         if ev.empty:
             return []
+        ev["forecast_source"] = ev["timestamp"].map(dict(zip(nf["timestamp"], nf["forecast_source"])))
         known = set(self.store.alerts(rid)["event_id"])
         ev = ev[~ev["event_id"].isin(known)]
         if ev.empty:
@@ -119,6 +127,34 @@ class Worker:
         return rows
 
     # ------------------------------------------------------------------ processing
+    def hourly(self, run: dict, pk: pd.DataFrame, rain_mm, last: int):
+        """m17_7: p, alarm, source of every complete hour of bins 0..last of a rule "ai" run (None for other runs). An hour
+        whose first bin (6k + 5) is written is read back from live_state, never asked again; the others are asked in one
+        call, and any failure of it leaves them to WSR."""
+        if run["params"].get("rule") != "ai":
+            return None
+        st = self.store.states(run["run_id"], columns=["bin", *AI_COLS])
+        old = st[st["bin"] % BPH == BPH - 1]
+        p, alarm, source = (old[c].tolist() for c in AI_COLS)
+        n = (last + 1) // BPH
+        k = n - len(p)
+        if k > 0:
+            err = None
+            try:
+                X = raw_moisture(pk["bin"], pk["payload_hex"], n * BPH)
+                r = self.ai.predict(features_from_bins(X, rain_mm[:n * BPH]).iloc[-k:], IN_DOMAIN_SOURCE)
+                new = [float(x) for x in r["p"]], [bool(x) for x in r["alarm"]], [AI] * k
+                if r["domain"] != DOMAIN_IN or len(new[0]) != k or len(new[1]) != k:
+                    raise ValueError(f"unusable answer: domain {r['domain']}, {len(new[0])} scores for {k} hours")
+            except Exception as e:  # noqa: BLE001  whatever fails on the AI side, the node still gets its level
+                err = f"{type(e).__name__}: {e}"
+                new = [np.nan] * k, [None] * k, [AI_FALLBACK] * k
+            if err != self.ai_error:
+                self.log(f"[worker] AI {'answers again' if err is None else 'not used, WSR decides: ' + err}")
+                self.ai_error = err
+            p, alarm, source = p + new[0], alarm + new[1], source + new[2]
+        return pd.DataFrame({"p": p, "alarm": pd.Series(alarm, dtype=object), "source": source})
+
     def process_run(self, run: dict) -> int:
         """Write the new bins of one run (and its events); returns the number of bins written."""
         rid = run["run_id"]
@@ -139,8 +175,9 @@ class Worker:
                 return 0  # rain not there yet (cannot happen: one transaction per tick)
             raise ValueError(f"run {rid}: rain bins missing up to {last}")
         envs = [core.envelope(t, h, g) for t, h, g in zip(pk["ts_utc"], pk["payload_hex"], pk["gateway_id"])]
-        nf = core.process(run["params"], run["node_id"], utc(run["t0_utc"]), run["rain_provenance"],
-                          envs, rain["rain_mm"].to_numpy(dtype=float), last)
+        rain_mm = rain["rain_mm"].to_numpy(dtype=float)
+        nf = core.process(run["params"], run["node_id"], utc(run["t0_utc"]), run["rain_provenance"], envs, rain_mm, last,
+                          self.hourly(run, pk, rain_mm, last))
         if nf is None:
             if final:
                 self.store.write_states(rid, [], last_written, done=True)
@@ -150,7 +187,7 @@ class Worker:
         rows = []
         for r in new.to_dict("records"):
             row = {"run_id": rid, "bin": int(r["bin"]), "ts_utc": pd.Timestamp(r["timestamp"]).to_pydatetime(),
-                   "written_wall": wall}
+                   "written_wall": wall, **{k: _py(r[k]) for k in AI_COLS}}
             for k in core.STATE_MAP:
                 v = r[k]
                 if k in STATE_FLOATS:

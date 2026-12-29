@@ -55,13 +55,13 @@ def test_predict_equals_in_process(stub_bundle):
     c = TestClient(create_app(lambda: stub_bundle))
     assert c.get("/health").json()["status"] == "OK"
     card = c.get("/model").json()
-    assert card["features"] == FEATURES and card["tau"] == TAU and card["role"] == "SHADOW"
+    assert card["features"] == FEATURES and card["tau"] == TAU and "role" not in card
     F = rows(50)
     r = c.post("/predict", json=body(F)).json()
     want = stub_bundle.predict(F)
     assert np.max(np.abs(np.asarray(r["p"]) - want)) <= 1e-12
     assert r["alarm"] == [bool(x >= TAU) for x in want]
-    assert r["domain"] == "OUT_OF_DOMAIN" and r["role"] == "SHADOW" and r["output_type"] == "MODEL_OUTPUT"
+    assert r["domain"] == "OUT_OF_DOMAIN" and "role" not in r and r["output_type"] == "MODEL_OUTPUT"
     assert r["model_sha256"] == stub_bundle.model_sha256 and r["n"] == 50
 
 
