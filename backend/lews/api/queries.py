@@ -63,7 +63,7 @@ def decode_cursor(cursor: str) -> tuple[datetime, int, str]:
 
 def states(st: Store, node_id: str, days: int = 7) -> dict | None:
     """Chart columns of the newest run of node_id over the last `days` days (NaN -> None), or None if unknown."""
-    run = next((r for r in st.runs(limit=500) if r["node_id"] == node_id), None)
+    run = next(iter(st.runs(node_id=node_id, limit=1)), None)
     if run is None:
         return None
     rid = int(run["run_id"])

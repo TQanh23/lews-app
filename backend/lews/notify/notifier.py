@@ -25,7 +25,7 @@ def load_config(path=CONFIG) -> dict:
     return yaml.safe_load(Path(path).read_text(encoding="utf-8"))["notify"]
 
 
-def load_env(path=REPO / ".env", environ=None) -> dict:
+def load_env(path=REPO.parent / ".env", environ=None) -> dict:
     """os.environ plus the KEY=VALUE lines of .env that are not already set (no extra dependency)."""
     env = dict(os.environ if environ is None else environ)
     p = Path(path)

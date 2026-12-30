@@ -115,7 +115,7 @@ class Shadow:
 
     def step(self, wall=None) -> dict:
         out = {}
-        for run in self.store.runs(statuses=SCORED_STATUSES, limit=50):
+        for run in self.store.runs(statuses=SCORED_STATUSES, latest=True):  # older rounds of a looping replay: not scored
             if run["params"].get("rule") == "ai":
                 continue
             try:

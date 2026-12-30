@@ -107,12 +107,9 @@ STATE_KEYS = ("ts_utc", "level", "value_60", "rain_72h", "value_tilt", "wsr_alar
 
 def nodes(st: Store) -> list:
     """One row per node_id (its newest run), as ops.nodes, plus the map position of ops.province_map."""
-    latest = {}
-    for r in st.runs(limit=500):  # newest run first
-        if r["node_id"]:
-            latest.setdefault(r["node_id"], r)
     out = []
-    for nid, r in latest.items():
+    for r in st.runs(latest=True):
+        nid = r["node_id"]
         s = st.last_state(r["run_id"])
         n_pk, last_pk = st.packet_stats(r["run_id"])
         em = int(r["last_bin_emitted"])

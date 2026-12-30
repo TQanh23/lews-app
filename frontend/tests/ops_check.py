@@ -19,7 +19,7 @@ OPS_VIEWS = ["ops_views/overview.py", "ops_views/node.py", "ops_views/alerts.py"
 FORBIDDEN_IMPORTS = ("lews.iot", "lews.temporal", "lews.fusion", "lews.live.core", "lews.live.worker", "lews.live.simulator",
                      "lews_ui.sim_runner", "lews_ui.views")
 WRITE_METHODS = ("request_run", "update_run", "request_stop", "set_speed", "emit", "write_states", "insert_alerts",
-                 "finish_alert", "mark_interrupted", "heartbeat")
+                 "finish_alert", "mark_interrupted", "heartbeat", "delete_runs")
 FORBIDDEN_WORDS = ("real-time", "emergency", "evacuat", "báo động", "sơ tán", "khẩn cấp")
 
 
