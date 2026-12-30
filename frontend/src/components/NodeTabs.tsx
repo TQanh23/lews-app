@@ -3,7 +3,7 @@ import { useNodes } from "@/api/hooks"
 import { LAB, SIM, nodeName } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
-/** Every node, simulated or real, in one row: the real one opens its own page (own rule, no level), so its service is not asked here. */
+/** Every node, simulated or real, in one row: the real one opens its own page (own three levels, m17_8), so its service is not asked here. */
 export function NodeTabs({ selected }: { selected?: string }) {
   const nodes = useNodes().data ?? []
   const tab = (to: string, name: string, tag: string, on: boolean, id?: string) => (
