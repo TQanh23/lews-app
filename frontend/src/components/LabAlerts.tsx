@@ -62,10 +62,13 @@ export function LabLevelNow() {
 
 export function LabAlertTable() {
   const title = SENSOR.labAlerts
-  const { data } = useLabAlerts()
+  const { data, isError } = useLabAlerts()
   return (
     <>
-      {!data?.length ? (
+      {isError && <p className="text-sm text-destructive">{LAB.alertsUnread}</p>}
+      {!data ? (
+        !isError && <p className="text-sm text-muted-foreground">Đang tải…</p>
+      ) : !data.length ? (
         <p className="text-sm text-muted-foreground">Chưa có cảnh báo nào.</p>
       ) : (
         <div className="max-h-[300px] overflow-auto">

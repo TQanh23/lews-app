@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { useParams, useSearchParams } from "react-router"
 import { useLevels, useMeta, useNodes, useNodeStates, useRunAlerts, useSensorLevels } from "@/api/hooks"
-import { BoutList } from "@/components/BoutList"
+import { BoutList, Unread } from "@/components/BoutList"
 import { Card, More } from "@/components/Card"
 import { LevelName } from "@/components/Names"
 import { NodeChart } from "@/components/NodeChart"
@@ -123,7 +123,7 @@ export function NodePage() {
           )}
 
           <Card title="Các đợt báo của nút">
-            {mine.length ? <BoutList items={mine} showNode={false} /> : <p className="text-sm text-muted-foreground">Chưa có thông báo cho nút này.</p>}
+            {mine.length ? <BoutList items={mine} showNode={false} /> : !alerts.data ? <Unread failed={alerts.isError} /> : <p className="text-sm text-muted-foreground">Chưa có thông báo cho nút này.</p>}
           </Card>
         </div>
       )}

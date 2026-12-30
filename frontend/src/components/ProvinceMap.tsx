@@ -103,7 +103,7 @@ export function ProvinceMap({
   alerted?: string[]
 }) {
   const levelName = useLevelName()
-  const info = useMapInfo().data
+  const { data: info, isError } = useMapInfo()
   const districts = useDistricts().data
 
   const districtItems = useMemo(
@@ -124,7 +124,7 @@ export function ProvinceMap({
   if (!info) {
     return (
       <div className="flex items-center justify-center rounded-md border text-sm text-muted-foreground" style={{ height }}>
-        Đang tải bản đồ…
+        {isError ? "Không tải được bản đồ, đang thử lại." : "Đang tải bản đồ…"}
       </div>
     )
   }

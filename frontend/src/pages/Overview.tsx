@@ -1,7 +1,7 @@
 import { Link } from "react-router"
 import { useAreaBulletin, useLatestAlerts, useLevels, useNodes } from "@/api/hooks"
 import { AreaCard } from "@/components/AreaCard"
-import { BoutList } from "@/components/BoutList"
+import { BoutList, Unread } from "@/components/BoutList"
 import { Card } from "@/components/Card"
 import { ClassLegend, ProvinceMap } from "@/components/ProvinceMap"
 import { SensorCard } from "@/components/SensorCard"
@@ -14,7 +14,8 @@ export function Overview() {
   const levels = useLevels()
   const area = useAreaBulletin()
   const alerted = alertedNames(area.bulletin)
-  const alerts = useLatestAlerts().data
+  const latest = useLatestAlerts()
+  const alerts = latest.data
   const message = nodes?.length ? undefined : isPending ? "Đang tải…" : isError ? "Không tải được danh sách nút." : "Chưa có nút nào gửi dữ liệu."
 
   return (
@@ -36,6 +37,8 @@ export function Overview() {
       >
         {alerts?.items.length ? (
           <BoutList items={alerts.items} max={3} />
+        ) : !alerts ? (
+          <Unread failed={latest.isError} />
         ) : (
           <p className="text-sm text-muted-foreground">{ALERTS_TEXT.empty} Tin được soạn khi một nút lên mức Nguy cơ cao trở lên.</p>
         )}

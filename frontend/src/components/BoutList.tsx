@@ -51,3 +51,10 @@ export function BoutList({ items, showNode = true, max }: { items: Alert[]; show
     </ul>
   )
 }
+
+/** In place of the list while it is not known: never "no message yet". */
+export function Unread({ failed }: { failed: boolean }) {
+  return failed
+    ? <p className="text-sm text-destructive">Không tải được danh sách thông báo.</p>
+    : <p className="text-sm text-muted-foreground">Đang tải…</p>
+}

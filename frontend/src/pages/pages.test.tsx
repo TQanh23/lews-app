@@ -367,6 +367,21 @@ describe("the real node among the sensor alerts (m17_5)", () => {
     await waitFor(() => expect(screen.getByText(LAB.off)).toBeInTheDocument(), { timeout: 4000 })
   })
 
+  it("the service being off is not 'no alert' on Thông báo", async () => {
+    setupApi()
+    renderAt("/thong-bao")
+    expect(await screen.findByText(LAB.alertsUnread, {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.queryByText("Chưa có cảnh báo nào.")).not.toBeInTheDocument()
+  })
+
+  it.each(["/tong-quan", "/theo-doi-nut/N1"])("%s: messages that cannot be read are not 'no message'", async (path) => {
+    setupApi()
+    server.use(http.get("*/api/alerts", () => new HttpResponse(null, { status: 503 })))
+    renderAt(path)
+    expect(await screen.findByText("Không tải được danh sách thông báo.", {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/chưa có thông báo/i)
+  })
+
   it("stays in the list when the API of the other nodes is down", async () => {
     lab("STILL")
     server.use(http.get("*/api/*", () => HttpResponse.error()))

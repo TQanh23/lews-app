@@ -126,6 +126,7 @@ export const LAB = {
   name: "Nút thật",
   real: "đo thật",
   off: "Dịch vụ nút thí nghiệm chưa bật",
+  alertsUnread: "Chưa đọc được cảnh báo của nút thí nghiệm: dịch vụ chưa bật hoặc không trả lời. Chưa thể nói là có hay không có cảnh báo.",
   offHelp: "Các trang khác không phụ thuộc dịch vụ này. Bật bằng Docker (không dùng Docker: xem README):",
   offCommand: "docker compose --profile lab up -d",
   // m17_6: AI2, since m17_7 an input of the forecast. Its own colours, so its classes are not read as levels or alerts.
