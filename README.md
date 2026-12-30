@@ -52,7 +52,7 @@ Docker: copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, then `docker com
 ## Two separate alerts (m17_5)
 
 - **Areas that may slide in the next 7 days**: LSA class High (lsa2_8) × Open-Meteo forecast rain, per former district. `python -m lews.area now` from `backend/` (one bulletin), `serve` (every 3 h, Docker service `area`), `replay --date 2024-09-07` (a past week, for a demo in the dry season; choose it on the page). The threshold (80 mm in 72 h) is borrowed from the WSR rule and not validated: illustrative only, no message is sent. The replayed rain is stitched from the first hours of each model run and says nothing about 7-day forecast skill.
-- **Sensor alerts**: each node on its own measurements, simulated nodes and the real one. The LSA class is no input. Levels: NORMAL, WARNING (WSR), DANGER (tilt W3), NODE_DEGRADED. On the node `HYD_AI_2025` WARNING comes from R7 (m17_7), with WSR as the fallback.
+- **Sensor alerts**: each node on its own measurements, simulated nodes and the real one. The LSA class is no input. Levels of the simulated nodes: NORMAL, WARNING (WSR), DANGER (tilt W3), NODE_DEGRADED; the real node has its own three (below). On the node `HYD_AI_2025` WARNING comes from R7 (m17_7), with WSR as the fallback.
 
 Neither reads the other. Before the first build with m17_5, stop the running runs (`python -m lews.live status`, then `stop <RUN_ID>`), so that no run mixes old fused levels with sensor levels.
 
