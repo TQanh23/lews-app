@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sqlalchemy import (JSON, BigInteger, Boolean, Column, DateTime, Float, Integer, MetaData, Table, Text,
-                        create_engine, event, func, insert, select, text, update)
+                        create_engine, delete, event, func, insert, select, text, update)
 
 REPO = Path(__file__).resolve().parents[2]
 ENV_URL = "LEWS_LIVE_DB_URL"
@@ -134,14 +134,42 @@ class Store:
         with self.engine.begin() as c:
             return int(c.execute(insert(LIVE_RUN).values(**row).returning(LIVE_RUN.c.run_id)).scalar_one())
 
-    def runs(self, statuses=None, limit=None) -> list:
+    def runs(self, statuses=None, limit=None, latest=False, node_id=None) -> list:
+        """Runs, newest first. latest: only the newest run of each node (however many runs the looping presets made)."""
         q = select(LIVE_RUN).order_by(LIVE_RUN.c.run_id.desc())
+        if latest:
+            q = q.where(LIVE_RUN.c.run_id.in_(select(func.max(LIVE_RUN.c.run_id)).where(LIVE_RUN.c.node_id.is_not(None))
+                                              .group_by(LIVE_RUN.c.node_id)))
+        if node_id is not None:
+            q = q.where(LIVE_RUN.c.node_id == node_id)
         if statuses:
             q = q.where(LIVE_RUN.c.status.in_(list(statuses)))
         if limit:
             q = q.limit(limit)
         with self.engine.connect() as c:
             return [self._run(dict(r._mapping)) for r in c.execute(q)]
+
+    def prunable(self, keep: int = 2) -> list:
+        """run_ids of the finished autostart replays older than the `keep` newest finished ones of their node."""
+        out, seen = [], {}
+        for r in self.runs(["FINISHED"]):
+            if r["preset"] and r["worker_done"] and (r["params"] or {}).get("mode") != "now":
+                seen[r["node_id"]] = seen.get(r["node_id"], 0) + 1
+                if seen[r["node_id"]] > max(1, keep):
+                    out.append(int(r["run_id"]))
+        return out
+
+    def delete_runs(self, run_ids: list) -> int:
+        """Delete runs; packets, rain, states, alerts and shadow scores go with them (PostgreSQL: ON DELETE CASCADE).
+        SQLite has no foreign keys here: the live tables are deleted one by one, ai_score rows stay."""
+        n = 0
+        tables = [t for t in TABLES if "run_id" in t.c and t is not LIVE_RUN] if self.sqlite else []
+        for i in range(0, len(run_ids), 20):
+            with self.engine.begin() as c:
+                for t in tables:
+                    c.execute(delete(t).where(t.c.run_id.in_(run_ids[i:i + 20])))
+                n += c.execute(delete(LIVE_RUN).where(LIVE_RUN.c.run_id.in_(run_ids[i:i + 20]))).rowcount
+        return n
 
     def run(self, run_id: int) -> dict:
         with self.engine.connect() as c:

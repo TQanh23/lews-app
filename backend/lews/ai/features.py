@@ -20,6 +20,16 @@ FEATURES = ([f"x_{d}" for d in DEPTHS] + [f"d7_{d}" for d in DEPTHS] + [f"d30_{d
             + ["rain_1h", "rain_24h", "rain_72h"])
 
 
+def _window_sum(h, width: int) -> np.ndarray:
+    """Sum of the hours k-width+1..k (a shorter window at the start), NaN only while the window holds a missing hour."""
+    miss, k = np.isnan(h), np.arange(len(h))
+    lo = np.maximum(0, k + 1 - width)
+    cs, cm = np.r_[0.0, np.cumsum(np.where(miss, 0.0, h))], np.r_[0, np.cumsum(miss)]
+    s = cs[k + 1] - cs[lo]
+    s[cm[k + 1] > cm[lo]] = np.nan
+    return s
+
+
 def node_features(X, rain_h, r72) -> pd.DataFrame:
     """X: (6 n, 3) node bins 20/40/60 cm; rain_h: hourly rain (mm); r72: R72 per hour. One row per hour, FEATURES."""
     X = np.asarray(X)
@@ -42,11 +52,9 @@ def node_features(X, rain_h, r72) -> pd.DataFrame:
         F[f"r24_{d}"] = xt[b] - lag(R24_LAG)
         c = np.r_[0, np.cumsum(ok)]
         F[f"valid24_{d}"] = (c[b + 1] - c[np.maximum(b + 1 - V_WIN, 0)]) / V_WIN
-    k = np.arange(n)
     rain_h = np.asarray(rain_h, dtype=float)
-    cs = np.r_[0.0, np.cumsum(rain_h[:n])]
     F["rain_1h"] = rain_h[:n]
-    F["rain_24h"] = cs[k + 1] - cs[np.maximum(0, k + 1 - 24)]
+    F["rain_24h"] = _window_sum(rain_h[:n], 24)
     F["rain_72h"] = np.asarray(r72, dtype=float)[:n]
     return pd.DataFrame(F)[FEATURES].astype(np.float32)
 
@@ -57,14 +65,7 @@ def hourly_rain(rain_bins) -> tuple:
     r = np.asarray(rain_bins, dtype=float)
     n = len(r) // BPH
     h = r[:n * BPH].reshape(n, BPH).sum(axis=1)
-    miss = np.isnan(h)
-    cs = np.r_[0.0, np.cumsum(np.where(miss, 0.0, h))]
-    cm = np.r_[0, np.cumsum(miss)]
-    k = np.arange(n)
-    lo = np.maximum(0, k + 1 - R_H)
-    r72 = cs[k + 1] - cs[lo]
-    r72[(cm[k + 1] - cm[lo]) > 0] = np.nan  # a missing hour in the window -> R72 unknown
-    return h, r72
+    return h, _window_sum(h, R_H)
 
 
 def raw_moisture(bins, payloads_hex, n_bins: int) -> np.ndarray:

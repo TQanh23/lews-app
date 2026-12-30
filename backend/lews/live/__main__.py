@@ -116,6 +116,16 @@ def cmd_rainfeed(args):
     rainfeed.serve(args.source, args.every, args.days)
 
 
+def cmd_prune(args):
+    st = _store(args)
+    ids = st.prunable(args.keep)
+    print(f"{len(ids)} finished autostart replays beyond the {args.keep} newest of each node: {ids[-1:]}..{ids[:1]}")
+    if ids and args.yes:
+        print(f"deleted {st.delete_runs(ids)} runs")
+    elif ids:
+        print("nothing deleted; add --yes to delete them")
+
+
 def cmd_status(args):
     st = _store(args)
     sv = st.services()
@@ -165,6 +175,9 @@ def main(argv=None):
             q.add_argument("value", type=float)
     t = sub.add_parser("status")
     t.add_argument("-n", type=int, default=5)
+    pr = sub.add_parser("prune", help="delete old finished rounds of the looping presets (about 4 MB each in PostgreSQL)")
+    pr.add_argument("--keep", type=int, default=2, help="finished rounds kept per node")
+    pr.add_argument("--yes", action="store_true", help="really delete; without it only the list is printed")
     rf = sub.add_parser("rainfeed")
     rf.add_argument("--source", default="openmeteo", choices=["openmeteo", "imerg_ee", "gsmap_ee"])
     rf.add_argument("--once", action="store_true", help="fetch once and exit")
@@ -172,7 +185,7 @@ def main(argv=None):
     rf.add_argument("--days", type=float, default=35.0, help="window fetched the first time (days)")
     args = p.parse_args(argv)
     return {"up": cmd_up, "simulator": cmd_simulator, "worker": cmd_worker, "start": cmd_start, "speed": cmd_speed,
-            "stop": cmd_stop, "status": cmd_status, "rainfeed": cmd_rainfeed}[args.cmd](args) or 0
+            "stop": cmd_stop, "status": cmd_status, "prune": cmd_prune, "rainfeed": cmd_rainfeed}[args.cmd](args) or 0
 
 
 if __name__ == "__main__":

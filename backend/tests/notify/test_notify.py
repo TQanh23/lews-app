@@ -252,3 +252,9 @@ def test_send_test_message(tmp_path):
     op = FakeOpener(body={"ok": True, "result": {"message_id": "t"}})
     recs = nt.Notifier(zalo(op), log_path=tmp_path / "l.jsonl", send=True, echo=False).send_test()
     assert [r["status"] for r in recs] == ["SENT", "SENT"] and "Không phải cảnh báo" in recs[0]["text"]
+
+
+def test_env_file_is_the_one_at_the_repo_root():
+    """sys_split2 moved the package into backend/; .env stayed next to docker-compose.yml."""
+    default = nt.load_env.__defaults__[0]
+    assert default.name == ".env" and (default.parent / "docker-compose.yml").exists()

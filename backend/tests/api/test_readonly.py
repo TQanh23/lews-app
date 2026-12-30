@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError
 
 API = Path(__file__).resolve().parents[2] / "lews" / "api"
 WRITE_METHODS = ("request_run", "update_run", "request_stop", "set_speed", "emit", "write_states", "insert_alerts",
-                 "finish_alert", "mark_interrupted", "heartbeat", "ensure_schema")  # = frontend/tests/ops_check.py + migrate
+                 "finish_alert", "mark_interrupted", "heartbeat", "delete_runs", "ensure_schema")  # = frontend/tests/ops_check.py + migrate
 
 
 def test_sqlite_engine_refuses_write(filled):
