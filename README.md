@@ -1,8 +1,8 @@
 # lews-app: Landslide Early Warning System prototype (Yên Bái)
 
-Source code of the LEWS prototype built for the graduation thesis (ĐATN): `backend/` holds the services (node simulator, IoT ingestion + QC + health, WSR detector, live loop, test notifications, weekly area alert, AI shadow service, PostgreSQL), `frontend/` the operator app (React; the older Streamlit one is kept beside it).
+Source code of the LEWS prototype built for the graduation thesis (ĐATN): `backend/` holds the services (node simulator, IoT ingestion + QC + health, WSR detector, live loop, test notifications, weekly area alert, AI service, PostgreSQL), `frontend/` the operator app (React; the older Streamlit one is kept beside it).
 
-> **Scope:** experimental prototype on simulated sensor data. It has **not** been field-validated and must not be used as an operational or life-safety warning system. The only hardware is one real node in a lab flume (made by Hoàng Khắc Anh Nhật), shown with its own state and test alert and never given a level. Levels and messages are test notifications to the operator.
+> **Scope:** experimental prototype on simulated sensor data. It has **not** been field-validated and must not be used as an operational or life-safety warning system. The only hardware is one real node in a lab flume (made by Hoàng Khắc Anh Nhật), shown with its own three test levels (Normal, Warning, Critical) and test alert, never the levels NORMAL..DANGER of the simulated nodes. Levels and messages are test notifications to the operator.
 
 ## Two repositories
 
@@ -47,12 +47,12 @@ cd backend; python -m lews.live up                          # simulator + worker
 cd frontend; streamlit run lews_ui/ops_app.py               # operator app alone
 ```
 
-Docker: copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, then `docker compose up -d --build`. It starts PostgreSQL, `loader`, `simulator`, `rainfeed`, `worker`, `area`, `api`, `ai` (images `lews-backend` / `lews-ai`) and `web`, the operator app (image `lews-web`), on `http://127.0.0.1:8088`. Two services are off by default: the old Streamlit app `ops` (`docker compose --profile old-ui up -d --build`, `http://127.0.0.1:8501`) and the shadow scoring `ai_shadow` (`--profile shadow`). If port 5432 is taken on your machine, set `LEWS_DB_PORT` in `.env`. The simulator keeps presets `HYD_AI_2025`, `DEMO_I6` and `NOW_OPENMETEO` running (`LEWS_LIVE_AUTOSTART`; an older `.env` that sets it needs `HYD_AI_2025` added). `HYD_AI_2025` (m17_7, proof of concept) takes its level from the AI model R7 and falls back to the WSR rule when `ai` does not answer. The R7 model file (214 MB) is not in git: copy `results/m14_7/models/R7_s17.joblib` from lews-system to `backend/results/m14_7/models/`, otherwise `ai` answers `/health` with 503 and everything else runs. Notifications are dry-run unless `LEWS_NOTIFY_SEND=1` and `LEWS_LIVE_CHANNEL=sms|zalo` are in `.env` (and `LEWS_LIVE_AUTOSTART_SEND=1` for the autostart runs). PostgreSQL tests run only with `LEWS_DB_URL` set and reload the whole m16_1 pack into that database, so point it at a dev database.
+Docker: copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, then `docker compose up -d --build`. It starts PostgreSQL, `loader`, `simulator`, `rainfeed`, `worker`, `area`, `api`, `ai` (images `lews-backend` / `lews-ai`) and `web`, the operator app (image `lews-web`), on `http://127.0.0.1:8088`. These services are off by default: the lab node (`--profile lab`, `--profile lab-bridge`, see below), the old Streamlit app `ops` (`docker compose --profile old-ui up -d --build`, `http://127.0.0.1:8501`) and the shadow scoring `ai_shadow` (`--profile shadow`). If port 5432 is taken on your machine, set `LEWS_DB_PORT` in `.env`. The simulator keeps presets `HYD_AI_2025`, `DEMO_I6` and `NOW_OPENMETEO` running (`LEWS_LIVE_AUTOSTART`; an older `.env` that sets it needs `HYD_AI_2025` added). `HYD_AI_2025` (m17_7, proof of concept) takes its level from the AI model R7 and falls back to the WSR rule when `ai` does not answer. The R7 model file (214 MB) is not in git: copy `results/m14_7/models/R7_s17.joblib` from lews-system to `backend/results/m14_7/models/`, otherwise `ai` answers `/health` with 503 and everything else runs. Notifications are dry-run unless `LEWS_NOTIFY_SEND=1` and `LEWS_LIVE_CHANNEL=sms|zalo` are in `.env` (and `LEWS_LIVE_AUTOSTART_SEND=1` for the autostart runs). PostgreSQL tests run only with `LEWS_DB_URL` set and reload the whole m16_1 pack into that database, so point it at a dev database.
 
 ## Two separate alerts (m17_5)
 
 - **Areas that may slide in the next 7 days**: LSA class High (lsa2_8) × Open-Meteo forecast rain, per former district. `python -m lews.area now` from `backend/` (one bulletin), `serve` (every 3 h, Docker service `area`), `replay --date 2024-09-07` (a past week, for a demo in the dry season; choose it on the page). The threshold (80 mm in 72 h) is borrowed from the WSR rule and not validated: illustrative only, no message is sent. The replayed rain is stitched from the first hours of each model run and says nothing about 7-day forecast skill.
-- **Sensor alerts**: each node on its own measurements, simulated nodes and the real one. The LSA class is no input. Levels: NORMAL, WARNING (WSR), DANGER (tilt W3), NODE_DEGRADED. On the node `HYD_AI_2025` WARNING comes from R7 (m17_7), with WSR as the fallback.
+- **Sensor alerts**: each node on its own measurements, simulated nodes and the real one. The LSA class is no input. Levels of the simulated nodes: NORMAL, WARNING (WSR), DANGER (tilt W3), NODE_DEGRADED; the real node has its own three (below). On the node `HYD_AI_2025` WARNING comes from R7 (m17_7), with WSR as the fallback.
 
 Neither reads the other. Before the first build with m17_5, stop the running runs (`python -m lews.live status`, then `stop <RUN_ID>`), so that no run mixes old fused levels with sensor levels.
 
@@ -76,9 +76,20 @@ Levels (m17_8, experimental): each packet is Normal, Warning (the forecast or th
 
 AI2 (m17_6): the page also shows the class (Normal / Warning / Critical) that the model of Hoàng Khắc Anh Nhật (landside, module 8) gives each packet. It was trained on simulated data labelled by elapsed time and in the flume it follows the vibration, watering included: the class raises no alert and sends nothing. Put his `best_landslide_classifier.joblib` (not in git, SHA256 in `backend/packs/lab_ai2/manifest.json`) in `backend/results/lab/ai2/`; the profile `lab` starts it, and without Docker run `cd backend; python -m lews.lab ai2`. Without it the page says AI2 is off.
 
+## Disk space of the live database
+
+Each round of a looping preset stays in PostgreSQL (about 4 MB, about 1 GB per day when the stack runs all day). List the old rounds, then delete them:
+
+```powershell
+docker compose exec worker python -m lews.live prune          # only prints
+docker compose exec worker python -m lews.live prune --yes    # keeps the 2 newest finished rounds of each node
+```
+
+It touches neither the running rounds, nor the current-time runs, nor the lab node (`lab_*`). `docker compose down -v` would delete all of them, the measured lab sessions included.
+
 ## Known limits
 
-- QC thresholds stay `PLACEHOLDER_UNCALIBRATED` (the m12_30 dict is opt-in); levels are display states of a prototype; the truth used in simulation is model FS < 1, not observed landslides.
+- QC thresholds: every live node, the m16_1 pack shown by default and the About page use the set `CALIBRATED_THIRD_PARTY_M12_30`. Only its stuck-sensor check was calibrated, and only on third-party data (Pukrongta, m12_30 `PARTIAL`); its other thresholds are still the placeholders of `PLACEHOLDER_UNCALIBRATED`, which stays the default of `run_pipeline`. No threshold was calibrated on the project's own sensors; levels are display states of a prototype; the truth used in simulation is model FS < 1, not observed landslides.
 - The live node is simulated; with `NOW_*` presets only the rain is current (Open-Meteo weather-model data or IMERG/GSMaP via Earth Engine). Never call it real-time.
 - R7 runs in shadow on a node outside its training domain (`OUT_OF_DOMAIN`): no lead or detection may be quoted from `ai_score`, and nothing in the warning chain reads it.
 - `lews.packs.data` still holds readers for research packs (m16_5, m16_7, reports) used by the dev app in lews-system; without those packs they return empty.
